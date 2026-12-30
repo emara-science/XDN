@@ -1,14 +1,27 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 
-const cors = {
-  "Access-Control-Allow-Origin": Deno.env.get("APP_ORIGIN") ?? "https://emara-science.github.io",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Content-Type": "application/json",
-};
+const allowedOrigins = new Set([
+  "https://emara-science.github.io",
+  "https://localhost",
+  "http://localhost",
+  "capacitor://localhost",
+  "ionic://localhost",
+]);
+function corsHeaders(origin: string | null) {
+  const configured = Deno.env.get("APP_ORIGIN");
+  const allowed = configured ? new Set([...allowedOrigins, configured]) : allowedOrigins;
+  const responseOrigin = origin && allowed.has(origin) ? origin : "https://emara-science.github.io";
+  return {
+    "Access-Control-Allow-Origin": responseOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+    "Content-Type": "application/json",
+  };
+}
 
-function reply(status: number, payload: Record<string, unknown>) {
-  return new Response(JSON.stringify(payload), { status, headers: cors });
+function reply(status: number, payload: Record<string, unknown>, headers: HeadersInit) {
+  return new Response(JSON.stringify(payload), { status, headers });
 }
 
 function internalEmail(username: string) {
@@ -22,21 +35,22 @@ async function sha256(value: string) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return reply(405, { error: "Method not allowed" });
+  const headers = corsHeaders(req.headers.get("origin"));
+  if (req.method === "OPTIONS") return new Response("ok", { headers });
+  if (req.method !== "POST") return reply(405, { error: "Method not allowed" }, headers);
 
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !anonKey || !serviceKey) {
-    return reply(500, { error: "Authentication service is not configured." });
+    return reply(500, { error: "Authentication service is not configured." }, headers);
   }
 
   let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch {
-    return reply(400, { error: "Invalid request body." });
+    return reply(400, { error: "Invalid request body." }, headers);
   }
 
   const mode = body.mode;
@@ -45,7 +59,7 @@ Deno.serve(async (req) => {
   const allowedLanguages = ["en", "ar", "fr", "id", "de", "ru", "tr"];
   const preferredLanguage = typeof body.preferredLanguage === "string" && allowedLanguages.includes(body.preferredLanguage) ? body.preferredLanguage : "en";
   if (!/^[a-z0-9_.-]{3,24}$/.test(username) || password.length < 8 || password.length > 128) {
-    return reply(400, { error: "Check your username and password." });
+    return reply(400, { error: "Check your username and password." }, headers);
   }
 
   const admin = createClient(url, serviceKey, {
@@ -55,7 +69,7 @@ Deno.serve(async (req) => {
   if (mode === "register") {
     const playerName = typeof body.playerName === "string" ? body.playerName.trim() : "";
     if (playerName.length < 2 || playerName.length > 40) {
-      return reply(400, { error: "Enter a valid in-game player name." });
+      return reply(400, { error: "Enter a valid in-game player name." }, headers);
     }
 
     const ownerCode = typeof body.ownerCode === "string" ? body.ownerCode.trim() : "";
@@ -66,7 +80,7 @@ Deno.serve(async (req) => {
       user_metadata: { player_name: playerName },
     });
     if (error || !data.user) {
-      return reply(409, { error: "Could not create this account. The username may already be in use." });
+      return reply(409, { error: "Could not create this account. The username may already be in use." }, headers);
     }
 
     const { error: profileError } = await admin.from("profiles").insert({
@@ -78,7 +92,7 @@ Deno.serve(async (req) => {
     });
     if (profileError) {
       await admin.auth.admin.deleteUser(data.user.id);
-      return reply(409, { error: "Account setup failed. Please try another username." });
+      return reply(409, { error: "Account setup failed. Please try another username." }, headers);
     }
 
     if (ownerCode) {
@@ -88,12 +102,12 @@ Deno.serve(async (req) => {
       });
       if (claimError || claimed !== true) {
         await admin.auth.admin.deleteUser(data.user.id);
-        return reply(403, { error: "The Owner setup code is invalid, expired or already used." });
+        return reply(403, { error: "The Owner setup code is invalid, expired or already used." }, headers);
       }
       const { error: promoteError } = await admin.from("profiles").update({ role: "owner" }).eq("user_id", data.user.id);
       if (promoteError) {
         await admin.auth.admin.deleteUser(data.user.id);
-        return reply(500, { error: "Owner setup could not be completed. Contact support." });
+        return reply(500, { error: "Owner setup could not be completed. Contact support." }, headers);
       }
     }
 
@@ -105,9 +119,9 @@ Deno.serve(async (req) => {
       password,
     });
     if (signInError || !sessionData.session) {
-      return reply(500, { error: "Account created. Please sign in." });
+      return reply(500, { error: "Account created. Please sign in." }, headers);
     }
-    return reply(200, { session: sessionData.session });
+    return reply(200, { session: sessionData.session }, headers);
   }
 
   if (mode === "login") {
@@ -119,10 +133,10 @@ Deno.serve(async (req) => {
       password,
     });
     if (error || !data.session) {
-      return reply(401, { error: "Username or password is incorrect." });
+      return reply(401, { error: "Username or password is incorrect." }, headers);
     }
-    return reply(200, { session: data.session });
+    return reply(200, { session: data.session }, headers);
   }
 
-  return reply(400, { error: "Unsupported authentication mode." });
+  return reply(400, { error: "Unsupported authentication mode." }, headers);
 });
