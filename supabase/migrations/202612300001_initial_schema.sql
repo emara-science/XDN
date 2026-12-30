@@ -2,9 +2,9 @@
 -- Apply only after confirming this is the intended Supabase project.
 create extension if not exists pgcrypto;
 
-create schema if not exists private;
-revoke all on schema private from public, anon;
-grant usage on schema private to authenticated;
+create schema if not exists xdn_private;
+revoke all on schema xdn_private from public, anon;
+grant usage on schema xdn_private to authenticated;
 
 create table if not exists public.profiles (
   id uuid primary key default gen_random_uuid(),
@@ -17,7 +17,7 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
-create or replace function private.has_any_role(allowed_roles text[])
+create or replace function xdn_private.has_any_role(allowed_roles text[])
 returns boolean
 language sql
 stable
@@ -30,8 +30,8 @@ as $$
       and p.role = any(allowed_roles)
   );
 $$;
-revoke all on function private.has_any_role(text[]) from public, anon;
-grant execute on function private.has_any_role(text[]) to authenticated;
+revoke all on function xdn_private.has_any_role(text[]) from public, anon;
+grant execute on function xdn_private.has_any_role(text[]) to authenticated;
 
 create table if not exists public.chat_messages (
   id uuid primary key default gen_random_uuid(),
@@ -164,7 +164,7 @@ for insert to authenticated with check (
 );
 create policy "chat_delete_self_or_leader" on public.chat_messages
 for delete to authenticated using (
-  user_id = (select auth.uid()) or (select private.has_any_role(array['owner','leader']))
+  user_id = (select auth.uid()) or (select xdn_private.has_any_role(array['owner','leader']))
 );
 
 create policy "announcements_read_members" on public.announcements
@@ -173,8 +173,8 @@ for select to authenticated using (exists (
 ));
 create policy "announcements_manage_leadership" on public.announcements
 for all to authenticated
-using ((select private.has_any_role(array['owner','leader','admin'])))
-with check ((select private.has_any_role(array['owner','leader','admin'])) and author_id = (select auth.uid()));
+using ((select xdn_private.has_any_role(array['owner','leader','admin'])))
+with check ((select xdn_private.has_any_role(array['owner','leader','admin'])) and author_id = (select auth.uid()));
 
 create policy "guides_read_members" on public.player_guides
 for select to authenticated using (exists (
@@ -182,8 +182,8 @@ for select to authenticated using (exists (
 ));
 create policy "guides_manage_leadership" on public.player_guides
 for all to authenticated
-using ((select private.has_any_role(array['owner','leader','admin'])))
-with check ((select private.has_any_role(array['owner','leader','admin'])) and author_id = (select auth.uid()));
+using ((select xdn_private.has_any_role(array['owner','leader','admin'])))
+with check ((select xdn_private.has_any_role(array['owner','leader','admin'])) and author_id = (select auth.uid()));
 
 create policy "diplomacy_read_members" on public.diplomacy_entries
 for select to authenticated using (exists (
@@ -191,8 +191,8 @@ for select to authenticated using (exists (
 ));
 create policy "diplomacy_manage_leadership" on public.diplomacy_entries
 for all to authenticated
-using ((select private.has_any_role(array['owner','leader','admin'])))
-with check ((select private.has_any_role(array['owner','leader','admin'])) and created_by = (select auth.uid()));
+using ((select xdn_private.has_any_role(array['owner','leader','admin'])))
+with check ((select xdn_private.has_any_role(array['owner','leader','admin'])) and created_by = (select auth.uid()));
 
 create policy "war_events_read_members" on public.war_events
 for select to authenticated using (exists (
@@ -200,8 +200,8 @@ for select to authenticated using (exists (
 ));
 create policy "war_events_manage_leadership" on public.war_events
 for all to authenticated
-using ((select private.has_any_role(array['owner','leader','admin'])))
-with check ((select private.has_any_role(array['owner','leader','admin'])) and created_by = (select auth.uid()));
+using ((select xdn_private.has_any_role(array['owner','leader','admin'])))
+with check ((select xdn_private.has_any_role(array['owner','leader','admin'])) and created_by = (select auth.uid()));
 
 create policy "war_updates_read_members" on public.war_updates
 for select to authenticated using (exists (
@@ -209,27 +209,27 @@ for select to authenticated using (exists (
 ));
 create policy "war_updates_insert_leadership" on public.war_updates
 for insert to authenticated with check (
-  author_id = (select auth.uid()) and (select private.has_any_role(array['owner','leader','admin']))
+  author_id = (select auth.uid()) and (select xdn_private.has_any_role(array['owner','leader','admin']))
 );
 create policy "war_updates_delete_leadership" on public.war_updates
-for delete to authenticated using ((select private.has_any_role(array['owner','leader'])));
+for delete to authenticated using ((select xdn_private.has_any_role(array['owner','leader'])));
 
 -- Rank Bot: Owner and Leader only. Admins are deliberately excluded.
 create policy "rank_weeks_owner_leader" on public.rank_weeks
 for all to authenticated
-using ((select private.has_any_role(array['owner','leader'])))
-with check ((select private.has_any_role(array['owner','leader'])) and created_by = (select auth.uid()));
+using ((select xdn_private.has_any_role(array['owner','leader'])))
+with check ((select xdn_private.has_any_role(array['owner','leader'])) and created_by = (select auth.uid()));
 create policy "rank_uploads_owner_leader" on public.rank_uploads
 for all to authenticated
-using ((select private.has_any_role(array['owner','leader'])))
-with check ((select private.has_any_role(array['owner','leader'])) and uploaded_by = (select auth.uid()));
+using ((select xdn_private.has_any_role(array['owner','leader'])))
+with check ((select xdn_private.has_any_role(array['owner','leader'])) and uploaded_by = (select auth.uid()));
 create policy "rank_recommendations_owner_leader" on public.rank_recommendations
 for all to authenticated
-using ((select private.has_any_role(array['owner','leader'])))
-with check ((select private.has_any_role(array['owner','leader'])) and created_by = (select auth.uid()));
+using ((select xdn_private.has_any_role(array['owner','leader'])))
+with check ((select xdn_private.has_any_role(array['owner','leader'])) and created_by = (select auth.uid()));
 
 create policy "audit_read_owner_leader" on public.audit_logs
-for select to authenticated using ((select private.has_any_role(array['owner','leader'])));
+for select to authenticated using ((select xdn_private.has_any_role(array['owner','leader'])));
 create policy "audit_insert_authenticated" on public.audit_logs
 for insert to authenticated with check (actor_id = (select auth.uid()));
 
