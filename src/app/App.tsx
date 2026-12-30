@@ -24,6 +24,7 @@ function LanguageBar() {
         <span className="brand-mark">X</span>
         <span>XDN <small>ALLIANCE</small></span>
       </Link>
+      <a className="app-download-link" href="https://github.com/emara-science/XDN/releases/latest/download/XDN.apk" aria-label="Download XDN Android app">↓ <span>Download App</span></a>
       <label className="language-control">
         <span>{t("language")}</span>
         <select value={current} onChange={(event) => void changeLanguage(event.target.value as LanguageCode)}>
