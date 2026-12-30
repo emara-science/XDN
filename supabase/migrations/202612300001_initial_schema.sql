@@ -150,7 +150,7 @@ alter table public.audit_logs enable row level security;
 -- Profiles are provisioned by a trusted server function; clients cannot set roles.
 create policy "profiles_read_members" on public.profiles
 for select to authenticated
-using (exists (select 1 from auth.users u where u.id = (select auth.uid())));
+using (true);
 
 create policy "chat_read_members" on public.chat_messages
 for select to authenticated using (exists (
