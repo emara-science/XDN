@@ -1,38 +1,50 @@
 # XDN Alliance Platform
 
-Initial foundation for the XDN Alliance website.
+XDN's multilingual alliance workspace.
 
-## Current foundation
-- English is the default language.
-- Seven interface languages are registered: English, Arabic, French, Indonesian, German, Russian and Turkish.
-- Arabic switches the document to RTL; other languages use LTR.
-- Four home modules are represented: XDN Hub, Rank Bot, War & Ally, and Hard Management.
-- Hard Management is intentionally inactive and has no implementation in this phase.
-- Hub, Rank Bot and War & Ally currently have placeholder routes only.
-- Responsive first-page layout with the requested red, blue, white and navy palette.
+## Current release status
 
-## Planned access model
+The repository currently contains:
+- Responsive multilingual home screen (English, Arabic, French, Indonesian, German, Russian and Turkish).
+- RTL support for Arabic.
+- Dedicated workspace entry pages for XDN Hub, Rank Bot and War & Ally.
+- Hard Management intentionally remains unavailable until its specification is supplied.
+- GitHub Actions workflow for building and publishing the Vite site to GitHub Pages.
+
+**Important:** The current workspace pages are interface foundations. Live authentication, chat, announcements, guide editing, alliance diplomacy, war scheduling, Rank Bot uploads/PDF generation, translation service, and server-enforced role permissions are not yet connected. Do not use this build as a production alliance system or enter real credentials.
+
+## Access model to implement in the backend
+
 - Owner: full access, including Hard Management.
-- Leader: all operational areas except Hard Management.
-- Admin: Hub and War & Ally administration; no Rank Bot access.
-- Member: standard member access to Hub and War & Ally.
+- Leader: operational areas and Rank Bot; no Hard Management.
+- Admin: Hub and War & Ally; no Rank Bot.
+- Member: standard Hub and War & Ally access.
 - Rank Bot: Owner and Leader only.
 
-Authorization must be enforced by the backend, not only by hiding interface elements.
+All authorization must be enforced by database policies and trusted server functions. Hiding a button in the client is not authorization.
 
-## Important implementation notes
-- Authentication is planned around username and password (no email-based sign-up), with persistent sessions.
-- Do not implement authentication using local-only credentials or browser storage. A secure backend and password hashing are required.
-- Message translation and the Rank Bot ingestion/reporting workflow are planned features, not implemented yet.
-- No secrets or service-role keys belong in this repository.
+## Security requirements
+
+- Username/password sign-in must use a trusted server-side username-to-auth-identity mapping. Never store plaintext passwords or create client-side password checks.
+- Never expose Supabase service-role or secret keys in browser code.
+- Enable RLS on all exposed tables and validate role changes on the server.
+- Keep Rank Bot uploads and reports restricted to Owner and Leader.
+- Only clean up weekly source data after confirming the final report was saved.
+- Keep an audit trail for role changes and sensitive administrative edits.
 
 ## Development
+
 ```bash
 npm install
 npm run dev
 ```
 
-Build:
+Build locally:
+
 ```bash
 npm run build
 ```
+
+## Deployment
+
+A GitHub Actions workflow is included at `.github/workflows/deploy.yml`. Configure the repository's Pages source to **GitHub Actions** if it is not already selected. The workflow builds the Vite app and publishes the `dist` directory.
