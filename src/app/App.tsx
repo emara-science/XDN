@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { supportedLanguages, type LanguageCode } from "../i18n";
 import { HomePage } from "../pages/HomePage";
 import { ModulePage } from "../pages/ModulePage";
+import { supabase } from "../lib/supabase";
 
 function LanguageBar() {
   const { i18n, t } = useTranslation();
@@ -11,6 +12,10 @@ function LanguageBar() {
 
   async function changeLanguage(code: LanguageCode) {
     await i18n.changeLanguage(code);
+    const { data } = await supabase.auth.getUser();
+    if (data.user) {
+      await supabase.from("profiles").update({ preferred_language: code }).eq("user_id", data.user.id);
+    }
   }
 
   return (
@@ -34,6 +39,17 @@ function LanguageBar() {
 export default function App() {
   const location = useLocation();
   const { i18n } = useTranslation();
+
+  useEffect(() => {
+    if (localStorage.getItem("xdn-language")) return;
+    let alive = true;
+    void supabase.auth.getUser().then(async ({ data }) => {
+      if (!alive || !data.user) return;
+      const { data: profile } = await supabase.from("profiles").select("preferred_language").eq("user_id", data.user.id).maybeSingle();
+      if (alive && profile?.preferred_language) await i18n.changeLanguage(profile.preferred_language);
+    });
+    return () => { alive = false; };
+  }, [i18n]);
 
   useEffect(() => {
     const language = i18n.resolvedLanguage || "en";
