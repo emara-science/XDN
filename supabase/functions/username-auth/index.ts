@@ -42,6 +42,8 @@ Deno.serve(async (req) => {
   const mode = body.mode;
   const username = typeof body.username === "string" ? body.username.trim().toLowerCase() : "";
   const password = typeof body.password === "string" ? body.password : "";
+  const allowedLanguages = ["en", "ar", "fr", "id", "de", "ru", "tr"];
+  const preferredLanguage = typeof body.preferredLanguage === "string" && allowedLanguages.includes(body.preferredLanguage) ? body.preferredLanguage : "en";
   if (!/^[a-z0-9_.-]{3,24}$/.test(username) || password.length < 8 || password.length > 128) {
     return reply(400, { error: "Check your username and password." });
   }
@@ -71,6 +73,7 @@ Deno.serve(async (req) => {
       user_id: data.user.id,
       username,
       player_name: playerName,
+      preferred_language: preferredLanguage,
       role: "member",
     });
     if (profileError) {

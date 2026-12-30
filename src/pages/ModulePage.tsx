@@ -84,6 +84,7 @@ export function ModulePage({ titleKey }: ModulePageProps) {
 }
 
 function AuthPanel({ allowRegistration, error, onError }: { allowRegistration: boolean; error: string; onError: (value: string) => void }) {
+  const { i18n } = useTranslation();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -97,7 +98,7 @@ function AuthPanel({ allowRegistration, error, onError }: { allowRegistration: b
     setBusy(true); onError("");
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("username-auth", {
-        body: { mode, username, password, playerName, ownerCode },
+        body: { mode, username, password, playerName, ownerCode, preferredLanguage: (i18n.resolvedLanguage || "en").split("-")[0] },
       });
       if (invokeError) throw invokeError;
       if (!data?.session) throw new Error(data?.error || "Authentication failed.");
@@ -195,7 +196,7 @@ function HubWorkspace({ profile }: { profile: Profile }) {
     setBusy(true);
     const table = tab === "chat" ? "chat_messages" : tab === "announcements" ? "announcements" : "player_guides";
     const payload = tab === "chat"
-      ? { user_id: profile.user_id, body: body.trim(), source_language: profile.preferred_language || "en" }
+      ? { user_id: profile.user_id, body: body.trim(), source_language: (i18n.resolvedLanguage || profile.preferred_language || "en").split("-")[0] }
       : { author_id: profile.user_id, title: title.trim(), body: body.trim(), source_language: profile.preferred_language || "en" };
     const { error } = await supabase.from(table).insert(payload);
     setBusy(false);
