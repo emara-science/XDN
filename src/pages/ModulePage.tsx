@@ -140,7 +140,7 @@ function HubWorkspace({ profile }: { profile: Profile }) {
     if (tab === "chat" && data?.length) {
       const ids = [...new Set(data.map((row: Row) => row.user_id).filter(Boolean))];
       const { data: members } = await supabase.from("profiles").select("user_id,player_name,username").in("user_id", ids);
-      const memberMap = new Map((members || []).map((member: Row) => [member.user_id, member]));
+      const memberMap = new Map<string, Row>((members || []).map((member: Row) => [member.user_id, member] as [string, Row]));
       setRows(data.map((row: Row) => ({ ...row, author: memberMap.get(row.user_id)?.player_name || "Alliance member" })));
     } else setRows(data || []);
   }, [tab]);
