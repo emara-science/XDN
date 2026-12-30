@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { supabase, backendReady } from "../lib/supabase";
+import html2pdf from "html2pdf.js";
 
 type ModulePageProps = { titleKey: "hub" | "rankBot" | "warAlly" | "hardManagement" };
 type Profile = { id: string; user_id: string; username: string; player_name: string; role: "owner" | "leader" | "admin" | "member"; preferred_language: string };
@@ -370,6 +371,7 @@ function RankWorkspace({ profile }: { profile: Profile }) {
   const [action, setAction] = useState("review");
   const [items, setItems] = useState<Row[]>([]);
   const [uploads, setUploads] = useState<Row[]>([]);
+  const [members, setMembers] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -384,13 +386,15 @@ function RankWorkspace({ profile }: { profile: Profile }) {
 
   const loadWeekData = useCallback(async () => {
     if (!supabase || !selected) return;
-    const [recommendations, evidence, reports] = await Promise.all([
+    const [recommendations, evidence, reports, memberResult] = await Promise.all([
       supabase.from("rank_recommendations").select("*").eq("week_id", selected).order("created_at", { ascending: false }),
       supabase.from("rank_uploads").select("*").eq("week_id", selected).order("created_at", { ascending: false }),
       supabase.from("rank_week_reports").select("*").eq("week_id", selected).eq("report_type", "hunting").order("created_at", { ascending: false }).limit(1),
+      supabase.from("profiles").select("player_name,username,role,created_at").order("player_name", { ascending: true }),
     ]);
     setItems(recommendations.data || []);
     setUploads(evidence.data || []);
+    setMembers(memberResult.data || []);
     const latest = reports.data?.[0] || null;
     setSavedHunting(latest);
     setHuntingReport(latest?.body || "");
@@ -447,6 +451,26 @@ function RankWorkspace({ profile }: { profile: Profile }) {
     setPlayer(""); setRecommendation(""); setMessage("Recommendation saved."); void loadWeekData();
   }
 
+  async function generateReport() {
+    if (!selected) return;
+    setBusy(true); setMessage("Preparing the seven-page report…");
+    const week = weeks.find(w => w.id === selected);
+    const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[ch] || ch));
+    const groups = Array.from({ length: 5 }, (_, i) => members.slice(Math.ceil(members.length*i/5), Math.ceil(members.length*(i+1)/5)));
+    const page = (body: string, n: number) => '<section class="xdn-pdf-page" dir="rtl"><header><b class="brand">XDN <i>ALLIANCE</i></b><small>WEEKLY PERFORMANCE REVIEW · '+esc(week?.week_start)+' — '+esc(week?.week_end)+'</small></header><div class="gold-rule"></div>'+body+'<footer>CONFIDENTIAL · LEADERSHIP REVIEW <b>'+n+' / 7</b></footer></section>';
+    const rows = (list: Row[]) => list.map((m,i) => '<tr><td>'+(i+1)+'</td><td><b>'+esc(m.player_name)+'</b><small>@'+esc(m.username)+'</small></td><td>'+esc(m.role)+'</td><td>—</td><td>—</td><td>—</td><td>غير متاح</td></tr>').join("");
+    const bodies = [
+      '<div class="hero"><small>WEEKLY REPORT</small><h1>تقرير مراجعة أداء أعضاء التحالف</h1><p>'+esc(week?.week_start)+' — '+esc(week?.week_end)+'</p></div><div class="stats"><div><b>'+members.length+'</b><span>الأعضاء المسجلون</span></div><div><b>'+items.length+'</b><span>التوصيات</span></div><div><b>'+uploads.length+'</b><span>ملفات الأدلة</span></div><div><b>'+(requiredDone?"مكتمل":"ناقص")+'</b><span>مدخلات الأسبوع</span></div></div><h2>منهجية التقييم</h2><p class="note">لا تُحتسب درجات أو نسب دون بيانات موثقة للقوة والقتل والصيد وDA وGF. القيم غير المتاحة تظهر بعلامة — بدل اختلاق نتائج.</p><h2>ملخص الصيد</h2><div class="note">'+esc(savedHunting?.body || "لم يُسجل تقرير الصيد.")+'</div>',
+      ...groups.map((g,i) => '<h1>كشف الأعضاء · المجموعة '+(i+1)+'</h1><p class="sub">بيانات الحسابات المسجلة — ليست ترتيبًا للأداء.</p><table><thead><tr><th>#</th><th>اسم اللاعب</th><th>الرتبة</th><th>القوة</th><th>القتل</th><th>DA / GF</th><th>النتيجة</th></tr></thead><tbody>'+rows(g)+'</tbody></table><p class="sub">— = لا توجد قيمة موثقة في بيانات الأسبوع الحالية.</p>'),
+      '<h1>التوصيات والقرارات المقترحة</h1><p class="sub">توصيات القيادة المدخلة يدويًا.</p>'+(items.length ? items.map(x=>'<article class="rec"><b>'+esc(x.player_name)+'</b><strong>'+esc(x.action)+'</strong><p>'+esc(x.recommendation)+'</p></article>').join("") : '<p class="note">لا توجد توصيات مسجلة.</p>')+'<h2>المرفقات</h2><ul>'+uploads.map(x=>'<li>'+esc(x.evidence_type)+' — '+esc(x.storage_path.split("/").pop())+'</li>').join("")+'</ul><p class="note">هذا التقرير يعرض البيانات المسجلة فقط. تحليل الصور واحتساب درجات التطور غير مفعّل.</p>'
+    ];
+    const style = '<style>@import url("https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&display=swap");.xdn-pdf-page{box-sizing:border-box;width:190mm;height:277mm;padding:13mm 14mm;background:#fff;color:#172b44;font-family:"Noto Naskh Arabic",Tahoma,Arial,sans-serif;position:relative;overflow:hidden;page-break-after:always}.xdn-pdf-page header{display:flex;justify-content:space-between;align-items:center;font:700 9px Arial;color:#172b44}.brand{font-size:18px;letter-spacing:2px}.brand i{font-size:9px;color:#c6a15b}.gold-rule{height:3px;background:#c6a15b;margin:12px 0 20px}.hero{text-align:center;padding:22mm 5mm 13mm;background:#f7f4ec;border:1px solid #e5d8b8}.hero h1{font-size:27px}.hero small{font:700 10px Arial;color:#b18b48}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0}.stats div{background:#f4f6f8;border-top:3px solid #c6a15b;padding:12px 5px;text-align:center}.stats b{display:block;font:700 20px Arial}.stats span{font-size:9px}h1{font-size:22px;color:#172b44}h2{font-size:15px;border-bottom:1px solid #e5d8b8;padding-bottom:6px;margin-top:18px}.note{background:#f7f8fa;border-right:3px solid #c6a15b;padding:10px 13px;font-size:11px;line-height:1.8;white-space:pre-wrap}.sub{font-size:10px;color:#718095}table{width:100%;border-collapse:collapse;margin-top:18px;font-size:10px}th{background:#172b44;color:white;padding:9px 4px}td{border-bottom:1px solid #e1e5e9;padding:9px 4px;text-align:center}td:nth-child(2){text-align:right}td small{display:block;color:#788596;font:8px Arial}.rec{border:1px solid #e2e6ea;border-right:3px solid #c6a15b;padding:10px;margin:9px 0;break-inside:avoid}.rec strong{float:left;color:#9a773c}.rec p{font-size:11px;line-height:1.7}ul{font-size:10px;line-height:1.9}footer{position:absolute;bottom:7mm;left:14mm;right:14mm;border-top:1px solid #e5d8b8;padding-top:7px;display:flex;justify-content:space-between;color:#7b8795;font:8px Arial}</style>';
+    const host = document.createElement("div"); host.innerHTML = style + bodies.map((b,i)=>page(b,i+1)).join(""); document.body.appendChild(host);
+    try { await html2pdf().set({ margin:0, filename:"XDN-Weekly-Report-"+(week?.week_start || "week")+".pdf", image:{type:"jpeg",quality:0.98}, html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"}, jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}, pagebreak:{mode:["css","legacy"]} }).from(host).save(); setMessage("PDF generated successfully."); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "PDF generation failed."); }
+    finally { document.body.removeChild(host); setBusy(false); }
+  }
+
   const hasEvidence = (key: string) => uploads.some(item => item.evidence_type === key);
   const requiredDone = hasEvidence("power_kills") && hasEvidence("dragon_arena") && Boolean(savedHunting?.body?.trim());
 
@@ -462,7 +486,7 @@ function RankWorkspace({ profile }: { profile: Profile }) {
         {weeks.map(w => <option value={w.id} key={w.id}>{w.week_start} — {w.week_end} ({w.status})</option>)}
       </select>
       <button className="secondary-button" onClick={() => void createWeek()} disabled={busy}>Start new week</button>
-      <button className="secondary-button" onClick={() => window.print()} disabled={!selected}>Print Arabic draft</button>
+      <button className="secondary-button" onClick={() => void generateReport()} disabled={!selected || busy}>{busy ? "Generating PDF…" : "Download weekly PDF"}</button>
     </div>
     {message && <p className="inline-status" role="status">{message}</p>}
     {selected && <>
