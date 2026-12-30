@@ -192,6 +192,9 @@ function WarWorkspace({ profile }: { profile: Profile }) {
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
   const [kind, setKind] = useState("ally");
+  const [membershipOpen, setMembershipOpen] = useState(false);
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
   const [busy, setBusy] = useState(false);
   const canManage = ["owner", "leader", "admin"].includes(profile.role);
   const load = useCallback(async () => {
@@ -207,9 +210,9 @@ function WarWorkspace({ profile }: { profile: Profile }) {
     setBusy(true);
     const table = tab === "diplomacy" ? "diplomacy_entries" : tab === "calendar" ? "war_events" : "war_updates";
     const payload = tab === "diplomacy"
-      ? { alliance_name: name.trim(), entry_type: kind, notes, created_by: profile.user_id }
+      ? { alliance_name: name.trim(), entry_type: kind, notes, membership_open: membershipOpen, created_by: profile.user_id }
       : tab === "calendar"
-        ? { title: name.trim(), description: notes, created_by: profile.user_id }
+        ? { title: name.trim(), description: notes, starts_at: startsAt ? new Date(startsAt).toISOString() : null, ends_at: endsAt ? new Date(endsAt).toISOString() : null, created_by: profile.user_id }
         : { title: name.trim(), body: notes, author_id: profile.user_id };
     const { error } = await supabase.from(table).insert(payload);
     setBusy(false);
@@ -224,6 +227,8 @@ function WarWorkspace({ profile }: { profile: Profile }) {
     {canManage && <form className="composer" onSubmit={add}>
       {tab === "diplomacy" && <select value={kind} onChange={e => setKind(e.target.value)}><option value="ally">Ally</option><option value="enemy">Enemy</option><option value="open_alliance">Open alliance</option></select>}
       <input required placeholder={tab === "diplomacy" ? "Alliance name" : "Title"} value={name} onChange={e => setName(e.target.value)} />
+      {tab === "diplomacy" && <label className="inline-check"><input type="checkbox" checked={membershipOpen} onChange={e => setMembershipOpen(e.target.checked)} /> Membership is open</label>}
+      {tab === "calendar" && <div className="date-fields"><label>Starts<input type="datetime-local" value={startsAt} onChange={e => setStartsAt(e.target.value)} /></label><label>Ends<input type="datetime-local" value={endsAt} onChange={e => setEndsAt(e.target.value)} /></label></div>}
       <textarea placeholder="Details / notes" value={notes} onChange={e => setNotes(e.target.value)} />
       <button className="primary-button" disabled={busy}>{busy ? "Saving…" : "Add entry"}</button>
     </form>}
@@ -231,7 +236,8 @@ function WarWorkspace({ profile }: { profile: Profile }) {
       {rows.map(row => <article className="feed-card" key={row.id}>
         <span className="workspace-state">{(row.entry_type || row.event_status || "UPDATE").replaceAll("_", " ").toUpperCase()}</span>
         <h3>{row.alliance_name || row.title}</h3><p>{row.notes || row.description || row.body}</p>
-        {row.starts_at && <small>{new Date(row.starts_at).toLocaleString()}</small>}
+        {row.entry_type === "open_alliance" && <small>{row.membership_open ? "Membership open" : "Membership closed"}</small>}
+        {row.starts_at && <small>{new Date(row.starts_at).toLocaleString()}{row.ends_at ? " — " + new Date(row.ends_at).toLocaleString() : ""}</small>}
       </article>)}
       {!rows.length && <p className="empty-state">No records have been added yet.</p>}
     </div>
