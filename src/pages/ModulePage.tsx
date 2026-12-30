@@ -502,7 +502,7 @@ function RankWorkspace({ profile }: { profile: Profile }) {
     if (!selected && !demo) return;
     setBusy(true); setMessage(demo ? "Building a 70-member sample report…" : "Preparing the seven-page report…");
     const week = weeks.find(w => w.id === selected);
-    const reportMembers: RankReportMember[] = demo ? demoRankMembers() : members;
+    const reportMembers: RankReportMember[] = demo ? demoRankMembers() : members.map(m => ({ player_name: String(m.player_name || ""), username: String(m.username || ""), role: String(m.role || "member") }));
     const host = document.createElement("div");
     host.innerHTML = buildRankReportHtml({
       week, members: reportMembers, recommendations: demo ? [] : items,
