@@ -67,7 +67,17 @@ Deno.serve(async (req) => {
       return reply(409, { error: "Could not create this account. The username may already be in use." });
     }
 
-    let role: "owner" | "member" = "member";
+    const { error: profileError } = await admin.from("profiles").insert({
+      user_id: data.user.id,
+      username,
+      player_name: playerName,
+      role: "member",
+    });
+    if (profileError) {
+      await admin.auth.admin.deleteUser(data.user.id);
+      return reply(409, { error: "Account setup failed. Please try another username." });
+    }
+
     if (ownerCode) {
       const { data: claimed, error: claimError } = await admin.rpc("xdn_claim_owner_token", {
         p_token_hash: await sha256(ownerCode),
@@ -77,18 +87,11 @@ Deno.serve(async (req) => {
         await admin.auth.admin.deleteUser(data.user.id);
         return reply(403, { error: "The Owner setup code is invalid, expired or already used." });
       }
-      role = "owner";
-    }
-
-    const { error: profileError } = await admin.from("profiles").insert({
-      user_id: data.user.id,
-      username,
-      player_name: playerName,
-      role,
-    });
-    if (profileError) {
-      await admin.auth.admin.deleteUser(data.user.id);
-      return reply(409, { error: "Account setup failed. Please try another username." });
+      const { error: promoteError } = await admin.from("profiles").update({ role: "owner" }).eq("user_id", data.user.id);
+      if (promoteError) {
+        await admin.auth.admin.deleteUser(data.user.id);
+        return reply(500, { error: "Owner setup could not be completed. Contact support." });
+      }
     }
 
     const publicClient = createClient(url, anonKey, {
