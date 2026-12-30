@@ -1,0 +1,16 @@
+{
+  "language": "Language",
+  "welcome": "Welcome to XDN",
+  "tagline": "One alliance. One command center.",
+  "chooseSection": "Choose a section to continue",
+  "hub": "XDN Hub",
+  "hubDescription": "Alliance chat, announcements and player guide",
+  "rankBot": "Rank Bot",
+  "rankBotDescription": "Weekly activity analysis and rank recommendations",
+  "warAlly": "War & Ally",
+  "warAllyDescription": "Allies, enemies, war schedules and updates",
+  "hardManagement": "Hard Management",
+  "hardManagementDescription": "Owner-only controls · Coming later",
+  "comingSoon": "This section has not been enabled yet.",
+  "backHome": "Back to home"
+}
