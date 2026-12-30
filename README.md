@@ -47,4 +47,4 @@ npm run build
 
 ## Deployment
 
-A GitHub Actions workflow is included at `.github/workflows/deploy.yml`. Configure the repository's Pages source to **GitHub Actions** if it is not already selected. The workflow builds the Vite app and publishes the `dist` directory.
+A GitHub Actions workflow is included at `.github/workflows/deploy.yml`. Configure the repository's Pages source to **GitHub Actions** if it is not already selected. Add repository Actions variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` for the intended project; the publishable key is designed for browser use and must still be protected by RLS. Deploy the `username-auth` Edge Function with `verify_jwt=false`, and configure its `APP_ORIGIN` to the final site origin. Keep `SUPABASE_SERVICE_ROLE_KEY` only in Supabase Function Secrets—never in GitHub Pages or browser variables. Apply the SQL files in `supabase/migrations/` to the intended project before enabling member sign-in. The workflow builds the Vite app and publishes the `dist` directory.
