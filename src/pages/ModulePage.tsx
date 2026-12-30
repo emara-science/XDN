@@ -137,7 +137,12 @@ function HubWorkspace({ profile }: { profile: Profile }) {
     if (!supabase) return;
     const table = tab === "chat" ? "chat_messages" : tab === "announcements" ? "announcements" : "player_guides";
     const { data } = await supabase.from(table).select("*").order("created_at", { ascending: false }).limit(60);
-    setRows(data || []);
+    if (tab === "chat" && data?.length) {
+      const ids = [...new Set(data.map((row: Row) => row.user_id).filter(Boolean))];
+      const { data: members } = await supabase.from("profiles").select("user_id,player_name,username").in("user_id", ids);
+      const memberMap = new Map((members || []).map((member: Row) => [member.user_id, member]));
+      setRows(data.map((row: Row) => ({ ...row, author: memberMap.get(row.user_id)?.player_name || "Alliance member" })));
+    } else setRows(data || []);
   }, [tab]);
   useEffect(() => {
     void load();
@@ -173,6 +178,7 @@ function HubWorkspace({ profile }: { profile: Profile }) {
     <div className="feed-list">
       {rows.map(row => <article className="feed-card" key={row.id}>
         {row.title && <h3>{row.title}</h3>}
+        {tab === "chat" && <span className="feed-author">{row.author}</span>}
         <p>{row.body}</p><small>{new Date(row.created_at).toLocaleString()}</small>
       </article>)}
       {!rows.length && <p className="empty-state">Nothing here yet. Be the first to contribute.</p>}
