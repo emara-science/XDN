@@ -253,6 +253,7 @@ function RankWorkspace({ profile }: { profile: Profile }) {
   const [recommendation, setRecommendation] = useState("");
   const [action, setAction] = useState("review");
   const [items, setItems] = useState<Row[]>([]);
+  const [uploads, setUploads] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
 
   const loadWeeks = useCallback(async () => {
@@ -269,6 +270,13 @@ function RankWorkspace({ profile }: { profile: Profile }) {
     setItems(data || []);
   }, [selected]);
   useEffect(() => { void loadItems(); }, [loadItems]);
+
+  const loadUploads = useCallback(async () => {
+    if (!supabase || !selected) return;
+    const { data } = await supabase.from("rank_uploads").select("*").eq("week_id", selected).order("created_at", { ascending: false });
+    setUploads(data || []);
+  }, [selected]);
+  useEffect(() => { void loadUploads(); }, [loadUploads]);
 
   async function createWeek() {
     if (!supabase) return;
@@ -292,7 +300,7 @@ function RankWorkspace({ profile }: { profile: Profile }) {
       const { error } = await supabase.from("rank_uploads").insert({ week_id: selected, evidence_type: type, storage_path: path, uploaded_by: profile.user_id });
       if (error) alert(error.message);
     } else alert(storageError.message);
-    setFile(null); setBusy(false);
+    setFile(null); setBusy(false); void loadUploads();
   }
 
   async function addRecommendation(event: FormEvent) {
@@ -313,6 +321,7 @@ function RankWorkspace({ profile }: { profile: Profile }) {
         {weeks.map(w => <option value={w.id} key={w.id}>{w.week_start} — {w.week_end} ({w.status})</option>)}
       </select>
       <button className="secondary-button" onClick={() => void createWeek()} disabled={busy}>Start new week</button>
+      <button className="secondary-button" onClick={() => window.print()} disabled={!selected}>Print weekly notes</button>
     </div>
     {selected && <div className="rank-columns">
       <section className="feed-card">
@@ -333,9 +342,16 @@ function RankWorkspace({ profile }: { profile: Profile }) {
         </form>
       </section>
     </div>}
+    {selected && <section className="rank-report" dir="rtl">
+      <h2>تقرير ملاحظات التحالف الأسبوعي</h2>
+      <p>ملخص التوصيات المسجلة للأسبوع المحدد</p>
+      {items.map(item => <article className="report-row" key={item.id}><strong>{item.player_name}</strong><span>{item.action === "promote" ? "ترقية" : item.action === "demote" ? "تخفيض رتبة" : item.action === "remove" ? "استبعاد للمراجعة" : item.action === "keep" ? "إبقاء" : "مراجعة"}</span><p>{item.recommendation}</p></article>)}
+      {!items.length && <p>لا توجد توصيات مسجلة لهذا الأسبوع.</p>}
+    </section>}
     <div className="feed-list">
+      {uploads.map(item => <article className="feed-card" key={item.id}><span className="workspace-state">{item.evidence_type.replaceAll("_", " ").toUpperCase()}</span><p>{item.storage_path.split("/").pop()}</p><small>{new Date(item.created_at).toLocaleString()}</small></article>)}
       {items.map(item => <article className="feed-card" key={item.id}><span className="workspace-state">{item.action.toUpperCase()}</span><h3>{item.player_name}</h3><p>{item.recommendation}</p></article>)}
     </div>
-    <p className="empty-state">Automated screenshot analysis, player scoring and the final Arabic PDF report are not yet connected.</p>
+    <p className="empty-state">Automated screenshot analysis, development scoring and the final generated PDF are not yet connected. The print view exports the manually entered notes.</p>
   </div>;
 }
