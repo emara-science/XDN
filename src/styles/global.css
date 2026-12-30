@@ -129,3 +129,22 @@ html[dir="rtl"] .section-line { background: linear-gradient(270deg, #39516e, tra
 @media (max-width: 680px) { .rank-columns { grid-template-columns: 1fr; } .rank-toolbar { flex-direction: column; } .member-bar { align-items: flex-start; } .auth-card { padding: 22px; } }
 
 .feed-author { color: #82b9e4; font-size: 11px; font-weight: 750; }
+
+.inline-check { display:flex; align-items:center; gap:9px; color:#b9c8db; font-size:12px; }
+.inline-check input { accent-color:#328ed0; }
+.date-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.date-fields label { display:grid; gap:6px; color:#aebed3; font-size:11px; }
+.date-fields input { min-width:0; border:1px solid #344762; border-radius:8px; padding:10px; color:white; background:#0d192c; }
+.rank-report { display:none; }
+@media print {
+  @page { margin:18mm; }
+  body * { visibility:hidden !important; }
+  .rank-report, .rank-report * { visibility:visible !important; }
+  .rank-report { display:block !important; position:absolute; inset:0; width:100%; padding:24px; color:#111 !important; background:#fff !important; font-family:Arial,sans-serif; }
+  .rank-report h2 { color:#111; font-size:22px; }
+  .rank-report p { color:#222; }
+  .report-row { border-bottom:1px solid #bbb; padding:12px 0; break-inside:avoid; }
+  .report-row strong { margin-inline-end:20px; }
+  .report-row span { color:#333; font-size:12px; }
+}
+@media (max-width:600px) { .date-fields { grid-template-columns:1fr; } }
