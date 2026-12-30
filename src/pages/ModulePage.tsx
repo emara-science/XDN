@@ -85,6 +85,7 @@ function AuthPanel({ allowRegistration, error, onError }: { allowRegistration: b
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [playerName, setPlayerName] = useState("");
+  const [ownerCode, setOwnerCode] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -93,7 +94,7 @@ function AuthPanel({ allowRegistration, error, onError }: { allowRegistration: b
     setBusy(true); onError("");
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("username-auth", {
-        body: { mode, username, password, playerName },
+        body: { mode, username, password, playerName, ownerCode },
       });
       if (invokeError) throw invokeError;
       if (!data?.session) throw new Error(data?.error || "Authentication failed.");
@@ -113,6 +114,7 @@ function AuthPanel({ allowRegistration, error, onError }: { allowRegistration: b
         <form onSubmit={submit} className="auth-form">
           <label>Username<input required minLength={3} maxLength={24} pattern="[A-Za-z0-9_.-]+" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} /></label>
           {mode === "register" && <label>In-game player name<input required minLength={2} maxLength={40} value={playerName} onChange={e => setPlayerName(e.target.value)} /></label>}
+          {mode === "register" && <label>Owner setup code (leave blank for a member account)<input type="password" autoComplete="off" value={ownerCode} onChange={e => setOwnerCode(e.target.value)} /></label>}
           <label>Password<input required minLength={8} maxLength={128} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={e => setPassword(e.target.value)} /></label>
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="primary-button" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}</button>
