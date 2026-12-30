@@ -1,0 +1,16 @@
+{
+  "language": "Sprache",
+  "welcome": "Willkommen bei XDN",
+  "tagline": "Eine Allianz. Eine Kommandozentrale.",
+  "chooseSection": "Wähle einen Bereich aus",
+  "hub": "XDN-Zentrale",
+  "hubDescription": "Allianz-Chat, Ankündigungen und Spielerguide",
+  "rankBot": "Rang-Bot",
+  "rankBotDescription": "Wöchentliche Aktivitätsanalyse und Rangempfehlungen",
+  "warAlly": "Krieg & Verbündete",
+  "warAllyDescription": "Verbündete, Feinde, Kriegspläne und Neuigkeiten",
+  "hardManagement": "Erweiterte Verwaltung",
+  "hardManagementDescription": "Nur für Eigentümer · Kommt später",
+  "comingSoon": "Dieser Bereich ist noch nicht aktiviert.",
+  "backHome": "Zurück zur Startseite"
+}
