@@ -165,7 +165,7 @@ function HubWorkspace({ profile }: { profile: Profile }) {
     nextRows = nextRows.map((row: Row) => ({ ...row, displayTitle: row.title, displayBody: row.body }));
     setTranslationNotice("");
     if (requests.length) {
-      const results = [...requests];
+      const results: string[] = requests.map(item => item.text);
       let failed = false;
       for (let start = 0; start < requests.length; start += 40) {
         const { data: translated, error: translationError } = await supabase.functions.invoke("translate-content", {
