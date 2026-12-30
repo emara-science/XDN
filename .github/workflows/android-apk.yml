@@ -18,7 +18,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - name: Install dependencies
         run: npm install
       - name: Build web app
@@ -43,6 +42,6 @@ jobs:
           tag_name: android-latest
           name: XDN Android — Latest Build
           body: Automated Android APK build from the latest main branch.
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: XDN.apk
           overwrite_files: true
           make_latest: true
