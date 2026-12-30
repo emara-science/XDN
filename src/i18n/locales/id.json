@@ -1,0 +1,16 @@
+{
+  "language": "Bahasa",
+  "welcome": "Selamat datang di XDN",
+  "tagline": "Satu aliansi. Satu pusat komando.",
+  "chooseSection": "Pilih bagian untuk melanjutkan",
+  "hub": "XDN Hub",
+  "hubDescription": "Obrolan aliansi, pengumuman, dan panduan pemain",
+  "rankBot": "Bot Peringkat",
+  "rankBotDescription": "Analisis aktivitas mingguan dan rekomendasi peringkat",
+  "warAlly": "Perang & Aliansi",
+  "warAllyDescription": "Sekutu, musuh, jadwal perang, dan kabar terbaru",
+  "hardManagement": "Manajemen Lanjutan",
+  "hardManagementDescription": "Khusus pemilik · Segera hadir",
+  "comingSoon": "Bagian ini belum diaktifkan.",
+  "backHome": "Kembali ke beranda"
+}
