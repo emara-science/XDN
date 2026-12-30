@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { supabase, backendReady } from "../lib/supabase";
 
-type ModulePageProps = { titleKey: "hub" | "rankBot" | "warAlly" };
+type ModulePageProps = { titleKey: "hub" | "rankBot" | "warAlly" | "hardManagement" };
 type Profile = { id: string; user_id: string; username: string; player_name: string; role: "owner" | "leader" | "admin" | "member"; preferred_language: string };
 type Row = Record<string, any>;
 
@@ -60,9 +60,11 @@ export function ModulePage({ titleKey }: ModulePageProps) {
           <p>The secure workspace is prepared, but this deployment still needs its Supabase project URL, publishable key, database migrations and username-auth function.</p>
         </div>
       ) : !session ? (
-        <AuthPanel allowRegistration={titleKey !== "rankBot"} error={error} onError={setError} />
+        <AuthPanel allowRegistration={titleKey === "hub"} error={error} onError={setError} />
       ) : !profile ? (
         <div className="setup-notice"><strong>Loading member profile</strong><p>{error || "Your profile is being checked against the alliance access list."}</p></div>
+      ) : titleKey === "hardManagement" && profile.role !== "owner" ? (
+        <div className="setup-notice"><strong>Owner access only</strong><p>Hard Management is restricted to the alliance Owner.</p><button className="secondary-button" onClick={() => void signOut()}>Sign out</button></div>
       ) : titleKey === "rankBot" && !["owner", "leader"].includes(profile.role) ? (
         <div className="setup-notice"><strong>Access restricted</strong><p>Rank Bot is available to Owner and Leader accounts only.</p><button className="secondary-button" onClick={() => void signOut()}>Sign out</button></div>
       ) : (
@@ -74,6 +76,7 @@ export function ModulePage({ titleKey }: ModulePageProps) {
           {titleKey === "hub" && <HubWorkspace profile={profile} />}
           {titleKey === "warAlly" && <WarWorkspace profile={profile} />}
           {titleKey === "rankBot" && <RankWorkspace profile={profile} />}
+          {titleKey === "hardManagement" && <HardManagementWorkspace profile={profile} />}
         </>
       )}
     </section>
@@ -128,7 +131,9 @@ function AuthPanel({ allowRegistration, error, onError }: { allowRegistration: b
 }
 
 function HubWorkspace({ profile }: { profile: Profile }) {
+  const { i18n } = useTranslation();
   const [tab, setTab] = useState("chat");
+  const [translationNotice, setTranslationNotice] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [body, setBody] = useState("");
   const [title, setTitle] = useState("");
@@ -139,13 +144,43 @@ function HubWorkspace({ profile }: { profile: Profile }) {
     if (!supabase) return;
     const table = tab === "chat" ? "chat_messages" : tab === "announcements" ? "announcements" : "player_guides";
     const { data } = await supabase.from(table).select("*").order("created_at", { ascending: false }).limit(60);
-    if (tab === "chat" && data?.length) {
-      const ids = [...new Set(data.map((row: Row) => row.user_id).filter(Boolean))];
+    let nextRows: Row[] = data || [];
+    if (tab === "chat" && nextRows.length) {
+      const ids = [...new Set(nextRows.map((row: Row) => row.user_id).filter(Boolean))];
       const { data: members } = await supabase.from("profiles").select("user_id,player_name,username").in("user_id", ids);
       const memberMap = new Map<string, Row>((members || []).map((member: Row) => [member.user_id, member] as [string, Row]));
-      setRows(data.map((row: Row) => ({ ...row, author: memberMap.get(row.user_id)?.player_name || "Alliance member" })));
-    } else setRows(data || []);
-  }, [tab]);
+      nextRows = nextRows.map((row: Row) => ({ ...row, author: memberMap.get(row.user_id)?.player_name || "Alliance member" }));
+    }
+    const targetLanguage = (i18n.resolvedLanguage || "en").split("-")[0];
+    const requests: Array<{ text: string; sourceLanguage: string }> = [];
+    const slots: Array<{ rowIndex: number; field: "title" | "body" }> = [];
+    nextRows.forEach((row: Row, rowIndex: number) => {
+      const sourceLanguage = row.source_language || "en";
+      if (sourceLanguage === targetLanguage) return;
+      (["title", "body"] as const).forEach(field => {
+        if (row[field]) { requests.push({ text: row[field], sourceLanguage }); slots.push({ rowIndex, field }); }
+      });
+    });
+    nextRows = nextRows.map((row: Row) => ({ ...row, displayTitle: row.title, displayBody: row.body }));
+    setTranslationNotice("");
+    if (requests.length) {
+      const results = [...requests];
+      let failed = false;
+      for (let start = 0; start < requests.length; start += 40) {
+        const { data: translated, error: translationError } = await supabase.functions.invoke("translate-content", {
+          body: { targetLanguage, items: requests.slice(start, start + 40) },
+        });
+        if (translationError || !Array.isArray(translated?.translations)) { failed = true; break; }
+        translated.translations.forEach((value: string, offset: number) => { results[start + offset] = value || requests[start + offset].text; });
+      }
+      if (failed) setTranslationNotice("Automatic translation is temporarily unavailable; original posts are shown.");
+      else slots.forEach((slot, index) => {
+        if (slot.field === "title") nextRows[slot.rowIndex].displayTitle = results[index];
+        else nextRows[slot.rowIndex].displayBody = results[index];
+      });
+    }
+    setRows(nextRows);
+  }, [tab, i18n.resolvedLanguage]);
   useEffect(() => {
     void load();
     if (!supabase || tab !== "chat") return;
@@ -160,8 +195,8 @@ function HubWorkspace({ profile }: { profile: Profile }) {
     setBusy(true);
     const table = tab === "chat" ? "chat_messages" : tab === "announcements" ? "announcements" : "player_guides";
     const payload = tab === "chat"
-      ? { user_id: profile.user_id, body: body.trim() }
-      : { author_id: profile.user_id, title: title.trim(), body: body.trim() };
+      ? { user_id: profile.user_id, body: body.trim(), source_language: profile.preferred_language || "en" }
+      : { author_id: profile.user_id, title: title.trim(), body: body.trim(), source_language: profile.preferred_language || "en" };
     const { error } = await supabase.from(table).insert(payload);
     setBusy(false);
     if (error) { alert(error.message); return; }
@@ -172,6 +207,7 @@ function HubWorkspace({ profile }: { profile: Profile }) {
     <div className="tab-row">
       {["chat", "announcements", "guide"].map(item => <button key={item} className={tab === item ? "tab active" : "tab"} onClick={() => setTab(item)}>{item === "chat" ? "Alliance Chat" : item === "announcements" ? "Announcements" : "Player Guide"}</button>)}
     </div>
+    {translationNotice && <p className="field-hint">{translationNotice}</p>}
     {(tab === "chat" || canManage) && <form className="composer" onSubmit={add}>
       {tab !== "chat" && <input placeholder="Title" required value={title} onChange={e => setTitle(e.target.value)} />}
       <textarea required maxLength={tab === "chat" ? 3000 : 15000} placeholder={tab === "chat" ? "Write a message…" : "Write content…"} value={body} onChange={e => setBody(e.target.value)} />
@@ -179,9 +215,9 @@ function HubWorkspace({ profile }: { profile: Profile }) {
     </form>}
     <div className="feed-list">
       {rows.map(row => <article className="feed-card" key={row.id}>
-        {row.title && <h3>{row.title}</h3>}
+        {row.title && <h3>{row.displayTitle ?? row.title}</h3>}
         {tab === "chat" && <span className="feed-author">{row.author}</span>}
-        <p>{row.body}</p><small>{new Date(row.created_at).toLocaleString()}</small>
+        <p>{row.displayBody ?? row.body}</p><small>{new Date(row.created_at).toLocaleString()}</small>
       </article>)}
       {!rows.length && <p className="empty-state">Nothing here yet. Be the first to contribute.</p>}
     </div>
@@ -243,6 +279,81 @@ function WarWorkspace({ profile }: { profile: Profile }) {
       </article>)}
       {!rows.length && <p className="empty-state">No records have been added yet.</p>}
     </div>
+  </div>;
+}
+
+
+function HardManagementWorkspace({ profile }: { profile: Profile }) {
+  const [members, setMembers] = useState<Row[]>([]);
+  const [settings, setSettings] = useState({ alliance_name: "XDN Alliance", default_language: "en" });
+  const [busyId, setBusyId] = useState("");
+  const [busySettings, setBusySettings] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const load = useCallback(async () => {
+    if (!supabase || profile.role !== "owner") return;
+    const [memberResult, settingsResult] = await Promise.all([
+      supabase.from("profiles").select("user_id,username,player_name,role,created_at").order("created_at", { ascending: true }),
+      supabase.from("xdn_owner_settings").select("alliance_name,default_language").eq("singleton", true).maybeSingle(),
+    ]);
+    if (memberResult.error) setMessage(memberResult.error.message);
+    else setMembers(memberResult.data || []);
+    if (settingsResult.data) setSettings({
+      alliance_name: settingsResult.data.alliance_name || "XDN Alliance",
+      default_language: settingsResult.data.default_language || "en",
+    });
+  }, [profile.role]);
+  useEffect(() => { void load(); }, [load]);
+
+  async function changeRole(userId: string, role: string) {
+    if (!supabase || userId === profile.user_id) return;
+    setBusyId(userId); setMessage("");
+    const { data, error } = await supabase.rpc("xdn_owner_set_member_role", { p_user_id: userId, p_role: role });
+    setBusyId("");
+    if (error || data !== true) { setMessage(error?.message || "Role was not changed."); return; }
+    setMessage("Member rank updated.");
+    void load();
+  }
+
+  async function saveSettings(event: FormEvent) {
+    event.preventDefault();
+    if (!supabase) return;
+    setBusySettings(true); setMessage("");
+    const { error } = await supabase.from("xdn_owner_settings").upsert({
+      singleton: true, alliance_name: settings.alliance_name.trim(),
+      default_language: settings.default_language, updated_by: profile.user_id, updated_at: new Date().toISOString(),
+    }, { onConflict: "singleton" });
+    setBusySettings(false);
+    setMessage(error ? error.message : "Owner settings saved.");
+  }
+
+  return <div className="data-workspace owner-console">
+    <div className="rank-intro"><span className="workspace-state">OWNER CONTROL ONLY</span><h2>Hard Management</h2><p>Only the Owner can change member ranks or alliance-wide owner settings. The Owner account itself cannot be changed from this panel.</p></div>
+    {message && <p className="inline-status" role="status">{message}</p>}
+    <section className="feed-card owner-settings-card">
+      <h3>Owner settings</h3>
+      <form className="owner-settings-form" onSubmit={saveSettings}>
+        <label>Alliance display name<input required minLength={2} maxLength={80} value={settings.alliance_name} onChange={e => setSettings(s => ({ ...s, alliance_name: e.target.value }))} /></label>
+        <label>Default language<select value={settings.default_language} onChange={e => setSettings(s => ({ ...s, default_language: e.target.value }))}>
+          <option value="en">English</option><option value="ar">العربية</option><option value="fr">Français</option><option value="id">Bahasa Indonesia</option><option value="de">Deutsch</option><option value="ru">Русский</option><option value="tr">Türkçe</option>
+        </select></label>
+        <button className="primary-button" disabled={busySettings}>{busySettings ? "Saving…" : "Save owner settings"}</button>
+      </form>
+    </section>
+    <section className="feed-card owner-members-card">
+      <h3>Account rank management</h3>
+      <p className="field-hint">Owner can assign Leader, Admin or Member. The Owner rank is protected and cannot be assigned or changed here.</p>
+      <div className="owner-member-list">
+        {members.map(member => <div className="owner-member-row" key={member.user_id}>
+          <div><strong>{member.player_name}</strong><span>@{member.username}{member.role === "owner" ? " · OWNER ACCOUNT" : ""}</span></div>
+          {member.role === "owner" ? <span className="owner-rank-lock">OWNER</span> :
+            <select aria-label={`Rank for ${member.player_name}`} value={member.role} disabled={busyId === member.user_id} onChange={e => void changeRole(member.user_id, e.target.value)}>
+              <option value="leader">Leader</option><option value="admin">Admin</option><option value="member">Member</option>
+            </select>}
+        </div>)}
+        {!members.length && <p className="empty-state">No registered accounts yet.</p>}
+      </div>
+    </section>
   </div>;
 }
 

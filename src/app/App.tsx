@@ -66,6 +66,7 @@ export default function App() {
           <Route path="/hub/*" element={<ModulePage titleKey="hub" />} />
           <Route path="/rank-bot/*" element={<ModulePage titleKey="rankBot" />} />
           <Route path="/war-ally/*" element={<ModulePage titleKey="warAlly" />} />
+          <Route path="/hard-management/*" element={<ModulePage titleKey="hardManagement" />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
       </main>
