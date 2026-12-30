@@ -1,0 +1,10 @@
+create index if not exists chat_messages_created_at_idx on public.chat_messages (created_at desc);
+create index if not exists announcements_created_at_idx on public.announcements (created_at desc);
+create index if not exists player_guides_created_at_idx on public.player_guides (created_at desc);
+create index if not exists diplomacy_entries_type_idx on public.diplomacy_entries (entry_type);
+create index if not exists war_events_starts_at_idx on public.war_events (starts_at);
+create index if not exists war_updates_created_at_idx on public.war_updates (created_at desc);
+create index if not exists rank_weeks_start_idx on public.rank_weeks (week_start desc);
+create index if not exists rank_uploads_week_idx on public.rank_uploads (week_id, created_at desc);
+create index if not exists rank_recommendations_week_idx on public.rank_recommendations (week_id, created_at desc);
+create index if not exists audit_logs_created_at_idx on public.audit_logs (created_at desc);
