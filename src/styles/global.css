@@ -67,3 +67,25 @@ html[dir="rtl"] .section-line { background: linear-gradient(270deg, #39516e, tra
   .module-grid { grid-template-columns: 1fr; gap: 12px; }
   .module-card { min-height: 190px; padding: 22px; }
 }
+
+
+/* Module workspaces */
+.module-page { padding: 34px 0 72px; }
+.module-page-heading { text-align: center; padding: 52px 0 34px; }
+.module-page-heading .eyebrow { margin-bottom: 14px; }
+.module-page-heading h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); letter-spacing: -.035em; }
+.module-page-heading p { color: var(--muted); margin: 12px 0 0; }
+.module-status { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 9px; padding: 13px 16px; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; background: rgba(17,32,53,.72); color: #aebed3; font-size: 11px; }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #e1a94e; box-shadow: 0 0 12px rgba(225,169,78,.45); }
+.status-separator { color: #657b99; }
+.workspace-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; margin-top: 20px; }
+.workspace-card { position: relative; min-height: 225px; padding: 24px; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; background: linear-gradient(145deg, rgba(27,47,76,.9), rgba(14,26,44,.94)); overflow: hidden; }
+.workspace-index { color: #8195b2; font-size: 10px; letter-spacing: .2em; }
+.workspace-icon { display: block; margin: 19px 0 13px; color: #e15b69; font-size: 25px; }
+.workspace-card h2 { margin: 0; font-size: 17px; }
+.workspace-card p { min-height: 42px; color: #aab9ce; font-size: 12px; line-height: 1.65; }
+.workspace-state { display: inline-block; margin-top: 13px; color: #91a4c0; font-size: 9px; letter-spacing: .16em; }
+.module-security-note { margin-top: 18px; padding: 20px 22px; border-inline-start: 3px solid var(--blue); border-radius: 8px; background: rgba(20,35,61,.62); }
+.module-security-note strong { font-size: 13px; }
+.module-security-note p { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+@media (max-width: 760px) { .workspace-grid { grid-template-columns: 1fr; } .workspace-card { min-height: 190px; } .module-page-heading { padding: 42px 0 28px; } }
