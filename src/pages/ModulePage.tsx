@@ -359,6 +359,53 @@ function HardManagementWorkspace({ profile }: { profile: Profile }) {
   </div>;
 }
 
+
+type RankReportMember = {
+  player_name: string; username: string; role?: string;
+  previous_power?: number; current_power?: number; growth_pct?: number;
+  kills?: number; da_points?: number; gf_points?: number; hunt_points?: number;
+  score?: number;
+};
+function demoRankMembers(): RankReportMember[] {
+  const first = ["Aiden","Lucas","Ethan","Noah","Leo","Mason","Oliver","Elijah","James","Henry","Liam","Jack","Aria","Mila","Layla","Zoe","Nora","Ivy","Ella","Luna"];
+  const last = ["Carter","Bennett","Hayes","Parker","Reed","Brooks","Foster","Cole","Morgan","Price","Ward","Gray","Bailey","Rivera","Cook","Bell","Ross","Diaz","Wood","Kelly"];
+  return Array.from({length:70},(_,i)=>{
+    const previous = 420_000_000 + ((i*7919)%180_000_000);
+    const growth = 1.2 + ((i*17)%115)/10;
+    const current = Math.round(previous*(1+growth/100));
+    const kills = 120_000 + ((i*7919)%1_850_000);
+    const da = 180 + ((i*37)%820);
+    const gf = 400 + ((i*53)%2_100);
+    const hunt = 12 + ((i*7)%88);
+    const score = Math.min(99,Math.round(25*Math.min(growth/12,1)+20*Math.min(kills/2_000_000,1)+20*Math.min(da/1_000,1)+20*Math.min(gf/2_500,1)+15*Math.min(hunt/100,1)));
+    return {player_name:first[i%first.length]+" "+last[(i*7)%last.length],username:"Member"+String(i+1).padStart(3,"0"),role:i===0?"leader":i<5?"officer":"member",previous_power:previous,current_power:current,growth_pct:growth,kills,da_points:da,gf_points:gf,hunt_points:hunt,score};
+  });
+}
+function buildRankReportHtml(args: {
+  week?: Row; members: RankReportMember[]; recommendations: Row[]; uploads: Row[];
+  huntingReport: string; demo: boolean;
+}) {
+  const {week,members,recommendations,uploads,huntingReport,demo}=args;
+  const esc=(v:unknown)=>String(v??"—").replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]||ch));
+  const fmt=(v:unknown)=>typeof v==="number"?new Intl.NumberFormat("en-US").format(Math.round(v)):"—";
+  const avg=(key:"growth_pct"|"score")=>{const a=members.map(m=>m[key]).filter((v):v is number=>typeof v==="number");return a.length?(a.reduce((s,v)=>s+v,0)/a.length):null;};
+  const growth=avg("growth_pct"), score=avg("score");
+  const groups=Array.from({length:5},(_,i)=>members.slice(Math.floor(members.length*i/5),Math.floor(members.length*(i+1)/5)));
+  const badge=demo?'<div class="demo-banner">بيانات تجريبية بالكامل · 70 عضوًا وهميًا · لا تمثل أعضاء التحالف أو قرارات حقيقية</div>':"";
+  const page=(body:string,n:number)=>'<section class="xdn-pdf-page" dir="rtl"><header><b class="brand">XDN <i>ALLIANCE</i></b><small>WEEKLY PERFORMANCE REVIEW · '+esc(week?.week_start)+' — '+esc(week?.week_end)+'</small></header><div class="gold-rule"></div>'+badge+body+'<footer><span>CONFIDENTIAL · LEADERSHIP REVIEW</span><b>'+n+' / 7</b></footer></section>';
+  const memberRows=(list:RankReportMember[],offset:number)=>list.map((m,i)=>'<tr><td>'+String(offset+i+1).padStart(2,"0")+'</td><td class="player"><b>'+esc(m.player_name)+'</b><small>@'+esc(m.username)+'</small></td><td>'+esc(m.role||"member")+'</td><td>'+fmt(m.previous_power)+'</td><td>'+fmt(m.current_power)+'</td><td>'+(typeof m.growth_pct==="number"?m.growth_pct.toFixed(1)+"%":"—")+'</td><td>'+fmt(m.kills)+'</td><td>'+fmt(m.da_points)+'</td><td>'+fmt(m.gf_points)+'</td><td>'+fmt(m.hunt_points)+'</td><td>'+(typeof m.score==="number"?m.score+"/100":"—")+'</td></tr>').join("");
+  const table=(list:RankReportMember[],offset:number)=>'<div class="table-wrap"><table><thead><tr><th>#</th><th>اسم اللاعب</th><th>الرتبة</th><th>القوة السابقة</th><th>القوة الحالية</th><th>التطور</th><th>القتل</th><th>DA</th><th>GF</th><th>الصيد</th><th>النقاط</th></tr></thead><tbody>'+memberRows(list,offset)+'</tbody></table></div>';
+  const stats='<div class="stats"><div><b>'+members.length+'</b><span>إجمالي الأعضاء</span></div><div><b>'+(growth===null?"—":growth.toFixed(1)+"%")+'</b><span>متوسط تطور القوة</span></div><div><b>'+(score===null?"—":score.toFixed(1)+"/100")+'</b><span>متوسط النقاط</span></div><div><b>'+uploads.length+'</b><span>ملفات الأدلة</span></div></div>';
+  const summary='<div class="hero"><small>WEEKLY REPORT</small><h1>تقرير أداء أعضاء التحالف</h1><p>'+esc(week?.week_start||"Demo week")+' — '+esc(week?.week_end||"Demo week")+'</p></div>'+stats+'<div class="summary-grid"><article><h2>ملخص التقرير</h2><p>عدد الأعضاء المدرجين: <b>'+members.length+'</b></p><p>التوصيات اليدوية: <b>'+recommendations.length+'</b></p><p>الأدلة المرفوعة: <b>'+uploads.length+'</b></p></article><article><h2>منهجية وموثوقية البيانات</h2><p>'+(demo?"كل الأسماء والأرقام مولدة للاختبار. الدرجة توضيحية لا تعتمد سياسة ترقية معتمدة.":"لا يتم احتساب متوسط أو درجة أو نسبة إلا عند توافر بيانات أسبوعية موثقة. الخانات الناقصة تظهر بشرطة.")+'</p></article></div><h2>تقرير الصيد</h2><div class="note">'+esc(huntingReport||"لم يُسجل تقرير الصيد.")+'</div>';
+  const memberPages=groups.map((g,i)=>'<h1>كشف الأعضاء · المجموعة '+(i+1)+'</h1><p class="sub">الأعضاء '+(i*14+1)+' – '+(i*14+g.length)+' · '+g.length+' عضوًا · '+(demo?"بيانات اختبار وهمية":"بيانات الأعضاء المسجلين")+'</p>'+table(g,i*14)+'<p class="sub">القيم (—) غير متاحة في السجلات الأسبوعية؛ لا تُفسر على أنها صفر.</p>');
+  const top=demo?[...members].sort((a,b)=>(b.score||0)-(a.score||0)).slice(0,5):[];
+  const recs=demo?'<h2>عينات للمراجعة — بيانات وهمية</h2>'+top.map((m,i)=>'<article class="rec"><b>'+esc(m.player_name)+'</b><strong>نموذج '+(i+1)+'</strong><p>نقاط اختبار '+m.score+'/100 · نمو القوة '+m.growth_pct?.toFixed(1)+'% · هذه ليست توصية فعلية.</p></article>').join(""):recommendations.map(x=>'<article class="rec"><b>'+esc(x.player_name)+'</b><strong>'+esc(x.action)+'</strong><p>'+esc(x.recommendation)+'</p></article>').join("");
+  const last='<h1>التوصيات والمرفقات</h1><p class="sub">'+(demo?"عينات شكلية فقط، لا تُحفظ ولا تُرسل إلى قاعدة البيانات.":"التوصيات المسجلة من القيادة فقط.")+'</p>'+(recs||'<p class="note">لا توجد توصيات مسجلة.</p>')+'<h2>المرفقات</h2><ul>'+(uploads.length?uploads.map(x=>'<li>'+esc(x.evidence_type)+' — '+esc(String(x.storage_path||"").split("/").pop())+'</li>').join(""):'<li>لا توجد مرفقات.</li>')+'</ul><p class="note">'+(demo?"تم توليد هذا الملف باستخدام 70 اسمًا وبيانات اصطناعية لاختبار توزيع الصفحات والجداول والخطوط.":"هذا التقرير يعرض البيانات المسجلة فقط. تحليل الصور واحتساب درجات التطور غير متاحين حتى إدخال البيانات المطلوبة.")+'</p>';
+  const style='<style>@import url("https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&display=swap");.xdn-pdf-page{box-sizing:border-box;width:190mm;height:277mm;padding:12mm 12mm;background:#fff;color:#172b44;font-family:"Noto Naskh Arabic",Tahoma,Arial,sans-serif;position:relative;overflow:hidden;page-break-after:always;break-after:page}.xdn-pdf-page:last-child{page-break-after:auto;break-after:auto}.xdn-pdf-page header{display:flex;justify-content:space-between;align-items:center;font:700 8px Arial;color:#172b44}.brand{font-size:18px;letter-spacing:2px}.brand i{font-size:9px;color:#c6a15b}.gold-rule{height:3px;background:#c6a15b;margin:9px 0 15px}.demo-banner{background:#fff3d7;border:1px solid #d5ae64;color:#75531c;text-align:center;font-size:9px;padding:5px;margin-bottom:9px}.hero{text-align:center;padding:18mm 5mm 10mm;background:#f7f4ec;border:1px solid #e5d8b8}.hero h1{font-size:25px}.hero small{font:700 10px Arial;color:#b18b48}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:14px 0}.stats div{background:#f4f6f8;border-top:3px solid #c6a15b;padding:10px 4px;text-align:center}.stats b{display:block;font:700 18px Arial}.stats span{font-size:9px}.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}h1{font-size:20px;color:#172b44;margin:6px 0}h2{font-size:14px;border-bottom:1px solid #e5d8b8;padding-bottom:5px;margin:13px 0 7px}.summary-grid article{background:#f7f8fa;padding:8px 11px;font-size:10px;line-height:1.7}.summary-grid p{margin:3px 0}.note{background:#f7f8fa;border-right:3px solid #c6a15b;padding:8px 11px;font-size:10px;line-height:1.7;white-space:pre-wrap}.sub{font-size:9px;color:#718095;margin:4px 0 9px}.table-wrap{width:100%;overflow:hidden}table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:7.1px;direction:rtl}th{background:#172b44;color:#fff;padding:7px 2px;font-weight:700;line-height:1.4}td{border-bottom:1px solid #e1e5e9;padding:7px 2px;text-align:center;line-height:1.35;overflow-wrap:anywhere}td.player{text-align:right;width:23%}td.player b{font-size:8px}td.player small{display:block;color:#788596;font:6.5px Arial}.rec{border:1px solid #e2e6ea;border-right:3px solid #c6a15b;padding:8px 10px;margin:7px 0;break-inside:avoid;font-size:10px}.rec strong{float:left;color:#9a773c}.rec p{font-size:9px;line-height:1.6;margin:4px 0}ul{font-size:9px;line-height:1.8}footer{position:absolute;bottom:6mm;left:12mm;right:12mm;border-top:1px solid #e5d8b8;padding-top:5px;display:flex;justify-content:space-between;color:#7b8795;font:7px Arial}</style>';
+  const bodies=[summary,...memberPages,last];
+  return style+bodies.map((b,i)=>page(b,i+1)).join("");
+}
+
 function RankWorkspace({ profile }: { profile: Profile }) {
   const [weeks, setWeeks] = useState<Row[]>([]);
   const [selected, setSelected] = useState("");
@@ -451,24 +498,33 @@ function RankWorkspace({ profile }: { profile: Profile }) {
     setPlayer(""); setRecommendation(""); setMessage("Recommendation saved."); void loadWeekData();
   }
 
-  async function generateReport() {
-    if (!selected) return;
-    setBusy(true); setMessage("Preparing the seven-page report…");
+  async function generateReport(demo = false) {
+    if (!selected && !demo) return;
+    setBusy(true); setMessage(demo ? "Building a 70-member sample report…" : "Preparing the seven-page report…");
     const week = weeks.find(w => w.id === selected);
-    const esc = (v: unknown) => String(v ?? "").replace(/[&<>"]/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[ch] || ch));
-    const groups = Array.from({ length: 5 }, (_, i) => members.slice(Math.ceil(members.length*i/5), Math.ceil(members.length*(i+1)/5)));
-    const page = (body: string, n: number) => '<section class="xdn-pdf-page" dir="rtl"><header><b class="brand">XDN <i>ALLIANCE</i></b><small>WEEKLY PERFORMANCE REVIEW · '+esc(week?.week_start)+' — '+esc(week?.week_end)+'</small></header><div class="gold-rule"></div>'+body+'<footer>CONFIDENTIAL · LEADERSHIP REVIEW <b>'+n+' / 7</b></footer></section>';
-    const rows = (list: Row[]) => list.map((m,i) => '<tr><td>'+(i+1)+'</td><td><b>'+esc(m.player_name)+'</b><small>@'+esc(m.username)+'</small></td><td>'+esc(m.role)+'</td><td>—</td><td>—</td><td>—</td><td>غير متاح</td></tr>').join("");
-    const bodies = [
-      '<div class="hero"><small>WEEKLY REPORT</small><h1>تقرير مراجعة أداء أعضاء التحالف</h1><p>'+esc(week?.week_start)+' — '+esc(week?.week_end)+'</p></div><div class="stats"><div><b>'+members.length+'</b><span>الأعضاء المسجلون</span></div><div><b>'+items.length+'</b><span>التوصيات</span></div><div><b>'+uploads.length+'</b><span>ملفات الأدلة</span></div><div><b>'+(requiredDone?"مكتمل":"ناقص")+'</b><span>مدخلات الأسبوع</span></div></div><h2>منهجية التقييم</h2><p class="note">لا تُحتسب درجات أو نسب دون بيانات موثقة للقوة والقتل والصيد وDA وGF. القيم غير المتاحة تظهر بعلامة — بدل اختلاق نتائج.</p><h2>ملخص الصيد</h2><div class="note">'+esc(savedHunting?.body || "لم يُسجل تقرير الصيد.")+'</div>',
-      ...groups.map((g,i) => '<h1>كشف الأعضاء · المجموعة '+(i+1)+'</h1><p class="sub">بيانات الحسابات المسجلة — ليست ترتيبًا للأداء.</p><table><thead><tr><th>#</th><th>اسم اللاعب</th><th>الرتبة</th><th>القوة</th><th>القتل</th><th>DA / GF</th><th>النتيجة</th></tr></thead><tbody>'+rows(g)+'</tbody></table><p class="sub">— = لا توجد قيمة موثقة في بيانات الأسبوع الحالية.</p>'),
-      '<h1>التوصيات والقرارات المقترحة</h1><p class="sub">توصيات القيادة المدخلة يدويًا.</p>'+(items.length ? items.map(x=>'<article class="rec"><b>'+esc(x.player_name)+'</b><strong>'+esc(x.action)+'</strong><p>'+esc(x.recommendation)+'</p></article>').join("") : '<p class="note">لا توجد توصيات مسجلة.</p>')+'<h2>المرفقات</h2><ul>'+uploads.map(x=>'<li>'+esc(x.evidence_type)+' — '+esc(x.storage_path.split("/").pop())+'</li>').join("")+'</ul><p class="note">هذا التقرير يعرض البيانات المسجلة فقط. تحليل الصور واحتساب درجات التطور غير مفعّل.</p>'
-    ];
-    const style = '<style>@import url("https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&display=swap");.xdn-pdf-page{box-sizing:border-box;width:190mm;height:277mm;padding:13mm 14mm;background:#fff;color:#172b44;font-family:"Noto Naskh Arabic",Tahoma,Arial,sans-serif;position:relative;overflow:hidden;page-break-after:always}.xdn-pdf-page header{display:flex;justify-content:space-between;align-items:center;font:700 9px Arial;color:#172b44}.brand{font-size:18px;letter-spacing:2px}.brand i{font-size:9px;color:#c6a15b}.gold-rule{height:3px;background:#c6a15b;margin:12px 0 20px}.hero{text-align:center;padding:22mm 5mm 13mm;background:#f7f4ec;border:1px solid #e5d8b8}.hero h1{font-size:27px}.hero small{font:700 10px Arial;color:#b18b48}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:18px 0}.stats div{background:#f4f6f8;border-top:3px solid #c6a15b;padding:12px 5px;text-align:center}.stats b{display:block;font:700 20px Arial}.stats span{font-size:9px}h1{font-size:22px;color:#172b44}h2{font-size:15px;border-bottom:1px solid #e5d8b8;padding-bottom:6px;margin-top:18px}.note{background:#f7f8fa;border-right:3px solid #c6a15b;padding:10px 13px;font-size:11px;line-height:1.8;white-space:pre-wrap}.sub{font-size:10px;color:#718095}table{width:100%;border-collapse:collapse;margin-top:18px;font-size:10px}th{background:#172b44;color:white;padding:9px 4px}td{border-bottom:1px solid #e1e5e9;padding:9px 4px;text-align:center}td:nth-child(2){text-align:right}td small{display:block;color:#788596;font:8px Arial}.rec{border:1px solid #e2e6ea;border-right:3px solid #c6a15b;padding:10px;margin:9px 0;break-inside:avoid}.rec strong{float:left;color:#9a773c}.rec p{font-size:11px;line-height:1.7}ul{font-size:10px;line-height:1.9}footer{position:absolute;bottom:7mm;left:14mm;right:14mm;border-top:1px solid #e5d8b8;padding-top:7px;display:flex;justify-content:space-between;color:#7b8795;font:8px Arial}</style>';
-    const host = document.createElement("div"); host.innerHTML = style + bodies.map((b,i)=>page(b,i+1)).join(""); document.body.appendChild(host);
-    try { await html2pdf().set({ margin:0, filename:"XDN-Weekly-Report-"+(week?.week_start || "week")+".pdf", image:{type:"jpeg",quality:0.98}, html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"}, jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}, pagebreak:{mode:["css","legacy"]} }).from(host).save(); setMessage("PDF generated successfully."); }
-    catch (error) { setMessage(error instanceof Error ? error.message : "PDF generation failed."); }
-    finally { document.body.removeChild(host); setBusy(false); }
+    const reportMembers: RankReportMember[] = demo ? demoRankMembers() : members;
+    const host = document.createElement("div");
+    host.innerHTML = buildRankReportHtml({
+      week, members: reportMembers, recommendations: demo ? [] : items,
+      uploads: demo ? [] : uploads, huntingReport: demo ? "Sample hunting summary: 70 fictional members with generated weekly activity values." : (savedHunting?.body || ""),
+      demo,
+    });
+    document.body.appendChild(host);
+    try {
+      await html2pdf().set({
+        margin: 0,
+        filename: demo ? "XDN-DEMO-70-Members-Report.pdf" : "XDN-Weekly-Report-"+(week?.week_start || "week")+".pdf",
+        image: { type: "jpeg", quality: 0.99 },
+        html2canvas: { scale: 2.5, useCORS: true, backgroundColor: "#ffffff", logging: false },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait", compress: true },
+        pagebreak: { mode: ["css", "legacy"] },
+      }).from(host).save();
+      setMessage(demo ? "Demo PDF generated (70 fictional members, 7 pages)." : "Weekly PDF generated.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "PDF generation failed.");
+    } finally {
+      document.body.removeChild(host); setBusy(false);
+    }
   }
 
   const hasEvidence = (key: string) => uploads.some(item => item.evidence_type === key);
@@ -486,7 +542,7 @@ function RankWorkspace({ profile }: { profile: Profile }) {
         {weeks.map(w => <option value={w.id} key={w.id}>{w.week_start} — {w.week_end} ({w.status})</option>)}
       </select>
       <button className="secondary-button" onClick={() => void createWeek()} disabled={busy}>Start new week</button>
-      <button className="secondary-button" onClick={() => void generateReport()} disabled={!selected || busy}>{busy ? "Generating PDF…" : "Download weekly PDF"}</button>
+      <button className="secondary-button" onClick={() => void generateReport()} disabled={!selected || busy}>{busy ? "Generating PDF…" : "Download weekly PDF"}</button><button className="secondary-button" onClick={() => void generateReport(true)} disabled={busy}>Preview PDF · 70 demo members</button>
     </div>
     {message && <p className="inline-status" role="status">{message}</p>}
     {selected && <>
@@ -527,7 +583,7 @@ function RankWorkspace({ profile }: { profile: Profile }) {
       </div>
       <section className="feed-card recommendation-panel">
         <h3>3. Manual player recommendations</h3>
-        <p className="field-hint">Add your own observations and suggested action. These entries are included in the printable Arabic draft.</p>
+        <p className="field-hint">Add your own observations and suggested action. These entries are included in the seven-page PDF report.</p>
         <form className="recommendation-form" onSubmit={addRecommendation}>
           <input required placeholder="Exact in-game player name" value={player} onChange={e => setPlayer(e.target.value)} />
           <textarea required placeholder="Recommendation, evidence and reason…" value={recommendation} onChange={e => setRecommendation(e.target.value)} />
