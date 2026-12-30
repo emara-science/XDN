@@ -1,0 +1,16 @@
+{
+  "language": "Dil",
+  "welcome": "XDN'ye hoş geldiniz",
+  "tagline": "Tek ittifak. Tek komuta merkezi.",
+  "chooseSection": "Devam etmek için bir bölüm seçin",
+  "hub": "XDN Merkezi",
+  "hubDescription": "İttifak sohbeti, duyurular ve oyuncu rehberi",
+  "rankBot": "Rütbe Botu",
+  "rankBotDescription": "Haftalık etkinlik analizi ve rütbe önerileri",
+  "warAlly": "Savaş ve Müttefikler",
+  "warAllyDescription": "Müttefikler, düşmanlar, savaş takvimi ve haberler",
+  "hardManagement": "Gelişmiş Yönetim",
+  "hardManagementDescription": "Yalnızca sahip için · Daha sonra",
+  "comingSoon": "Bu bölüm henüz etkinleştirilmedi.",
+  "backHome": "Ana sayfaya dön"
+}
