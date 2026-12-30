@@ -5,13 +5,15 @@ XDN's multilingual alliance workspace.
 ## Current release status
 
 The repository currently contains:
-- Responsive multilingual home screen (English, Arabic, French, Indonesian, German, Russian and Turkish).
-- RTL support for Arabic.
-- Dedicated workspace entry pages for XDN Hub, Rank Bot and War & Ally.
-- Hard Management intentionally remains unavailable until its specification is supplied.
+- Responsive multilingual home screen (English, Arabic, French, Indonesian, German, Russian and Turkish) and Arabic RTL support.
+- XDN Hub forms for username authentication, member chat, announcements and the player guide.
+- War & Ally data views and leadership forms for diplomacy, alliance membership status, war events and updates.
+- Rank Bot upload flow for weekly evidence, manual player recommendations and a printable Arabic recommendation summary.
+- Supabase client setup, username-auth Edge Function source, private evidence-storage policies, role-based RLS policies and audit triggers.
 - GitHub Actions workflow for building and publishing the Vite site to GitHub Pages.
+- Hard Management intentionally remains unavailable until its specification is supplied.
 
-**Important:** The current workspace pages are interface foundations. Live authentication, chat, announcements, guide editing, alliance diplomacy, war scheduling, Rank Bot uploads/PDF generation, translation service, and server-enforced role permissions are not yet connected. Do not use this build as a production alliance system or enter real credentials.
+**Release gate:** The frontend and backend source are committed, but the production Supabase migrations and Edge Function have not been applied/deployed, the Pages build has not produced a successful run, and automated image analysis, player scoring, automatic translation and generated PDF reporting remain unfinished. Do not use this as a production alliance system or enter real credentials until those release gates are completed.
 
 ## Access model to implement in the backend
 
