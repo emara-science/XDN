@@ -39,3 +39,5 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+# A fresh workflow run is required after a job rerun: Pages artifacts are immutable per run.
