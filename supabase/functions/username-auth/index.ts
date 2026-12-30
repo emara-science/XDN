@@ -15,6 +15,12 @@ function internalEmail(username: string) {
   return `${username.toLowerCase()}@accounts.xdn.invalid`;
 }
 
+async function sha256(value: string) {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return reply(405, { error: "Method not allowed" });
@@ -50,6 +56,7 @@ Deno.serve(async (req) => {
       return reply(400, { error: "Enter a valid in-game player name." });
     }
 
+    const ownerCode = typeof body.ownerCode === "string" ? body.ownerCode.trim() : "";
     const { data, error } = await admin.auth.admin.createUser({
       email: internalEmail(username),
       password,
@@ -60,11 +67,24 @@ Deno.serve(async (req) => {
       return reply(409, { error: "Could not create this account. The username may already be in use." });
     }
 
+    let role: "owner" | "member" = "member";
+    if (ownerCode) {
+      const { data: claimed, error: claimError } = await admin.rpc("xdn_claim_owner_token", {
+        p_token_hash: await sha256(ownerCode),
+        p_user_id: data.user.id,
+      });
+      if (claimError || claimed !== true) {
+        await admin.auth.admin.deleteUser(data.user.id);
+        return reply(403, { error: "The Owner setup code is invalid, expired or already used." });
+      }
+      role = "owner";
+    }
+
     const { error: profileError } = await admin.from("profiles").insert({
       user_id: data.user.id,
       username,
       player_name: playerName,
-      role: "member",
+      role,
     });
     if (profileError) {
       await admin.auth.admin.deleteUser(data.user.id);
