@@ -249,109 +249,169 @@ function RankWorkspace({ profile }: { profile: Profile }) {
   const [selected, setSelected] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [type, setType] = useState("power_kills");
+  const [huntingReport, setHuntingReport] = useState("");
+  const [savedHunting, setSavedHunting] = useState<Row | null>(null);
   const [player, setPlayer] = useState("");
   const [recommendation, setRecommendation] = useState("");
   const [action, setAction] = useState("review");
   const [items, setItems] = useState<Row[]>([]);
   const [uploads, setUploads] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
 
   const loadWeeks = useCallback(async () => {
     if (!supabase) return;
-    const { data } = await supabase.from("rank_weeks").select("*").order("week_start", { ascending: false });
+    const { data, error } = await supabase.from("rank_weeks").select("*").order("week_start", { ascending: false });
+    if (error) { setMessage(error.message); return; }
     setWeeks(data || []);
     if (!selected && data?.[0]) setSelected(data[0].id);
   }, [selected]);
   useEffect(() => { void loadWeeks(); }, [loadWeeks]);
 
-  const loadItems = useCallback(async () => {
+  const loadWeekData = useCallback(async () => {
     if (!supabase || !selected) return;
-    const { data } = await supabase.from("rank_recommendations").select("*").eq("week_id", selected).order("created_at", { ascending: false });
-    setItems(data || []);
+    const [recommendations, evidence, reports] = await Promise.all([
+      supabase.from("rank_recommendations").select("*").eq("week_id", selected).order("created_at", { ascending: false }),
+      supabase.from("rank_uploads").select("*").eq("week_id", selected).order("created_at", { ascending: false }),
+      supabase.from("rank_week_reports").select("*").eq("week_id", selected).eq("report_type", "hunting").order("created_at", { ascending: false }).limit(1),
+    ]);
+    setItems(recommendations.data || []);
+    setUploads(evidence.data || []);
+    const latest = reports.data?.[0] || null;
+    setSavedHunting(latest);
+    setHuntingReport(latest?.body || "");
   }, [selected]);
-  useEffect(() => { void loadItems(); }, [loadItems]);
-
-  const loadUploads = useCallback(async () => {
-    if (!supabase || !selected) return;
-    const { data } = await supabase.from("rank_uploads").select("*").eq("week_id", selected).order("created_at", { ascending: false });
-    setUploads(data || []);
-  }, [selected]);
-  useEffect(() => { void loadUploads(); }, [loadUploads]);
+  useEffect(() => { void loadWeekData(); }, [loadWeekData]);
 
   async function createWeek() {
     if (!supabase) return;
-    setBusy(true);
-    const start = new Date(); start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+    setBusy(true); setMessage("");
+    const start = new Date(); start.setHours(12,0,0,0);
+    start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
     const end = new Date(start); end.setDate(end.getDate() + 6);
     const { data, error } = await supabase.from("rank_weeks").insert({
       week_start: start.toISOString().slice(0,10), week_end: end.toISOString().slice(0,10), created_by: profile.user_id,
     }).select().single();
     setBusy(false);
-    if (error) { alert(error.message); return; }
-    setSelected(data.id); void loadWeeks();
+    if (error) { setMessage(error.message); return; }
+    setSelected(data.id); setMessage("New reporting week created."); void loadWeeks();
   }
 
   async function upload() {
     if (!supabase || !selected || !file) return;
-    setBusy(true);
+    if (file.size > 15 * 1024 * 1024) { setMessage("Each file must be 15 MB or smaller."); return; }
+    setBusy(true); setMessage("");
     const path = `weeks/${selected}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
     const { error: storageError } = await supabase.storage.from("rank-evidence").upload(path, file, { upsert: false });
-    if (!storageError) {
-      const { error } = await supabase.from("rank_uploads").insert({ week_id: selected, evidence_type: type, storage_path: path, uploaded_by: profile.user_id });
-      if (error) alert(error.message);
-    } else alert(storageError.message);
-    setFile(null); setBusy(false); void loadUploads();
+    if (storageError) { setBusy(false); setMessage(storageError.message); return; }
+    const { error } = await supabase.from("rank_uploads").insert({ week_id: selected, evidence_type: type, storage_path: path, uploaded_by: profile.user_id });
+    setBusy(false);
+    if (error) { setMessage(error.message); return; }
+    setFile(null); setMessage("Evidence uploaded successfully."); void loadWeekData();
+  }
+
+  async function saveHunting(event: FormEvent) {
+    event.preventDefault();
+    if (!supabase || !selected || !huntingReport.trim()) return;
+    setBusy(true); setMessage("");
+    const { error } = await supabase.from("rank_week_reports").insert({
+      week_id: selected, report_type: "hunting", body: huntingReport.trim(), created_by: profile.user_id,
+    });
+    setBusy(false);
+    if (error) { setMessage(error.message); return; }
+    setMessage("Hunting report saved."); void loadWeekData();
   }
 
   async function addRecommendation(event: FormEvent) {
     event.preventDefault(); if (!supabase || !selected) return;
-    setBusy(true);
+    setBusy(true); setMessage("");
     const { error } = await supabase.from("rank_recommendations").insert({
-      week_id: selected, player_name: player, recommendation, action, created_by: profile.user_id,
+      week_id: selected, player_name: player.trim(), recommendation: recommendation.trim(), action, created_by: profile.user_id,
     });
     setBusy(false);
-    if (error) alert(error.message);
-    else { setPlayer(""); setRecommendation(""); void loadItems(); }
+    if (error) { setMessage(error.message); return; }
+    setPlayer(""); setRecommendation(""); setMessage("Recommendation saved."); void loadWeekData();
   }
 
-  return <div className="data-workspace">
+  const hasEvidence = (key: string) => uploads.some(item => item.evidence_type === key);
+  const requiredDone = hasEvidence("power_kills") && hasEvidence("dragon_arena") && Boolean(savedHunting?.body?.trim());
+
+  return <div className="data-workspace rank-workspace">
+    <div className="rank-intro">
+      <span className="workspace-state">OWNER & LEADER WORKSPACE</span>
+      <h2>Weekly member review</h2>
+      <p>Collect the agreed evidence first. Image reading and automated scoring will be connected later using your real screenshot examples.</p>
+    </div>
     <div className="rank-toolbar">
       <select value={selected} onChange={e => setSelected(e.target.value)}>
         <option value="">Select reporting week</option>
         {weeks.map(w => <option value={w.id} key={w.id}>{w.week_start} — {w.week_end} ({w.status})</option>)}
       </select>
       <button className="secondary-button" onClick={() => void createWeek()} disabled={busy}>Start new week</button>
-      <button className="secondary-button" onClick={() => window.print()} disabled={!selected}>Print weekly notes</button>
+      <button className="secondary-button" onClick={() => window.print()} disabled={!selected}>Print Arabic draft</button>
     </div>
-    {selected && <div className="rank-columns">
-      <section className="feed-card">
-        <h3>Evidence uploads</h3>
-        <label className="field-label">Evidence type<select value={type} onChange={e => setType(e.target.value)}>
-          <option value="power_kills">Power & kills</option><option value="hunting">Hunting report</option><option value="dragon_arena">Dragon Arena</option><option value="achievements">Player achievements</option><option value="guild_fest">Guild Fest</option>
-        </select></label>
-        <label className="field-label">Screenshot or report<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={e => setFile(e.target.files?.[0] || null)} /></label>
-        <button className="primary-button" disabled={!file || busy} onClick={() => void upload()}>Upload evidence</button>
+    {message && <p className="inline-status" role="status">{message}</p>}
+    {selected && <>
+      <section className="rank-checklist">
+        <h3>Weekly collection checklist</h3>
+        <div className="checklist-grid">
+          <div className={hasEvidence("power_kills") ? "check-item done" : "check-item"}><strong>{hasEvidence("power_kills") ? "✓" : "1"}</strong><span>Collective player screenshots: names, power and kills <b>Required</b></span></div>
+          <div className={savedHunting ? "check-item done" : "check-item"}><strong>{savedHunting ? "✓" : "2"}</strong><span>Hunting report as text <b>Required</b></span></div>
+          <div className={hasEvidence("dragon_arena") ? "check-item done" : "check-item"}><strong>{hasEvidence("dragon_arena") ? "✓" : "3"}</strong><span>Dragon Arena activity screenshots <b>Required</b></span></div>
+          <div className={hasEvidence("achievements") ? "check-item done" : "check-item optional"}><strong>{hasEvidence("achievements") ? "✓" : "+"}</strong><span>Player achievements screenshots <b>Optional</b></span></div>
+          <div className={hasEvidence("guild_fest") ? "check-item done" : "check-item optional"}><strong>{hasEvidence("guild_fest") ? "✓" : "+"}</strong><span>Guild Fest points and ranking screenshots <b>Optional</b></span></div>
+        </div>
+        <p className={requiredDone ? "collection-status complete" : "collection-status"}>{requiredDone ? "All required weekly inputs have been collected." : "Required inputs still missing — complete the three required items above."}</p>
       </section>
-      <section className="feed-card">
-        <h3>Player recommendations</h3>
-        <form className="auth-form" onSubmit={addRecommendation}>
-          <input required placeholder="Player name" value={player} onChange={e => setPlayer(e.target.value)} />
-          <textarea required placeholder="Recommendation and reason" value={recommendation} onChange={e => setRecommendation(e.target.value)} />
-          <select value={action} onChange={e => setAction(e.target.value)}><option value="promote">Promote</option><option value="keep">Keep</option><option value="demote">Demote</option><option value="remove">Remove</option><option value="review">Review</option></select>
+      <div className="rank-columns">
+        <section className="feed-card">
+          <h3>1. Upload screenshots</h3>
+          <p className="field-hint">PNG, JPG, WEBP or PDF · maximum 15 MB per file. Upload multiple files for each category if needed.</p>
+          <label className="field-label">Evidence category<select value={type} onChange={e => setType(e.target.value)}>
+            <option value="power_kills">Required · Player names, power & kills</option>
+            <option value="dragon_arena">Required · Dragon Arena activity</option>
+            <option value="achievements">Optional · Player achievements</option>
+            <option value="guild_fest">Optional · Guild Fest points & rank</option>
+          </select></label>
+          <label className="field-label">Choose file<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={e => setFile(e.target.files?.[0] || null)} /></label>
+          <button className="primary-button" disabled={!file || busy} onClick={() => void upload()}>{busy ? "Saving…" : "Upload evidence"}</button>
+          <div className="uploaded-list">{uploads.map(item => <div key={item.id}><span>{item.evidence_type.replaceAll("_"," ")}</span><small>{item.storage_path.split("/").pop()}</small></div>)}</div>
+        </section>
+        <section className="feed-card">
+          <h3>2. Hunting report</h3>
+          <p className="field-hint">Paste the weekly hunting report as text. Keep the original player names and values unchanged.</p>
+          <form className="auth-form" onSubmit={saveHunting}>
+            <textarea required minLength={1} maxLength={20000} placeholder="Paste the hunting report here…" value={huntingReport} onChange={e => setHuntingReport(e.target.value)} />
+            <button className="primary-button" disabled={busy || !huntingReport.trim()}>{busy ? "Saving…" : "Save hunting report"}</button>
+          </form>
+          {savedHunting && <small className="saved-hint">Latest saved version: {new Date(savedHunting.created_at).toLocaleString()}</small>}
+        </section>
+      </div>
+      <section className="feed-card recommendation-panel">
+        <h3>3. Manual player recommendations</h3>
+        <p className="field-hint">Add your own observations and suggested action. These entries are included in the printable Arabic draft.</p>
+        <form className="recommendation-form" onSubmit={addRecommendation}>
+          <input required placeholder="Exact in-game player name" value={player} onChange={e => setPlayer(e.target.value)} />
+          <textarea required placeholder="Recommendation, evidence and reason…" value={recommendation} onChange={e => setRecommendation(e.target.value)} />
+          <select value={action} onChange={e => setAction(e.target.value)}><option value="promote">Promotion recommendation</option><option value="keep">Keep current rank</option><option value="demote">Demotion recommendation</option><option value="remove">Removal recommendation</option><option value="review">Needs manual review</option></select>
           <button className="primary-button" disabled={busy}>Save recommendation</button>
         </form>
+        <div className="feed-list">
+          {items.map(item => <article className="feed-card" key={item.id}><span className="workspace-state">{item.action.toUpperCase()}</span><h3>{item.player_name}</h3><p>{item.recommendation}</p></article>)}
+          {!items.length && <p className="empty-state">No player recommendations entered for this week.</p>}
+        </div>
       </section>
-    </div>}
-    {selected && <section className="rank-report" dir="rtl">
-      <h2>تقرير ملاحظات التحالف الأسبوعي</h2>
-      <p>ملخص التوصيات المسجلة للأسبوع المحدد</p>
-      {items.map(item => <article className="report-row" key={item.id}><strong>{item.player_name}</strong><span>{item.action === "promote" ? "ترقية" : item.action === "demote" ? "تخفيض رتبة" : item.action === "remove" ? "استبعاد للمراجعة" : item.action === "keep" ? "إبقاء" : "مراجعة"}</span><p>{item.recommendation}</p></article>)}
-      {!items.length && <p>لا توجد توصيات مسجلة لهذا الأسبوع.</p>}
-    </section>}
-    <div className="feed-list">
-      {uploads.map(item => <article className="feed-card" key={item.id}><span className="workspace-state">{item.evidence_type.replaceAll("_", " ").toUpperCase()}</span><p>{item.storage_path.split("/").pop()}</p><small>{new Date(item.created_at).toLocaleString()}</small></article>)}
-      {items.map(item => <article className="feed-card" key={item.id}><span className="workspace-state">{item.action.toUpperCase()}</span><h3>{item.player_name}</h3><p>{item.recommendation}</p></article>)}
-    </div>
-    <p className="empty-state">Automated screenshot analysis, development scoring and the final generated PDF are not yet connected. The print view exports the manually entered notes.</p>
+      <section className="rank-report" dir="rtl">
+        <h2>تقرير مراجعة أعضاء التحالف الأسبوعي</h2>
+        <p>الفترة: {weeks.find(w => w.id === selected)?.week_start} — {weeks.find(w => w.id === selected)?.week_end}</p>
+        <h3>تقرير الصيد</h3><p>{savedHunting?.body || "لم يُسجل تقرير الصيد بعد."}</p>
+        <h3>التوصيات الفردية</h3>
+        {items.map(item => <article className="report-row" key={item.id}><strong>{item.player_name}</strong><span>{item.action === "promote" ? "ترقية" : item.action === "demote" ? "خفض رتبة" : item.action === "remove" ? "استبعاد للمراجعة" : item.action === "keep" ? "إبقاء" : "مراجعة"}</span><p>{item.recommendation}</p></article>)}
+        <h3>الأدلة المرفوعة</h3>
+        {uploads.map(item => <p key={item.id}>{item.evidence_type.replaceAll("_"," ")} — {item.storage_path.split("/").pop()}</p>)}
+        <p>هذا ملخص إدخال يدوي؛ لم يُجرَ تحليل آلي للصور أو احتساب درجات التطور.</p>
+      </section>
+    </>}
+    {!selected && <p className="empty-state">Create or select a reporting week to begin collecting the weekly evidence.</p>}
   </div>;
 }
