@@ -139,7 +139,14 @@ function HubWorkspace({ profile }: { profile: Profile }) {
     const { data } = await supabase.from(table).select("*").order("created_at", { ascending: false }).limit(60);
     setRows(data || []);
   }, [tab]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    if (!supabase || tab !== "chat") return;
+    const channel = supabase.channel("xdn-alliance-chat")
+      .on("postgres_changes", { event: "*", schema: "public", table: "chat_messages" }, () => void load())
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [load, tab]);
 
   async function add(event: FormEvent) {
     event.preventDefault(); if (!supabase || !body.trim()) return;
