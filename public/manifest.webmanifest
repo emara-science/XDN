@@ -1,0 +1,10 @@
+{
+  "name": "XDN Alliance",
+  "short_name": "XDN",
+  "description": "XDN Alliance mobile workspace",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1425",
+  "theme_color": "#101b31",
+  "orientation": "portrait"
+}
