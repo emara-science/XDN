@@ -148,9 +148,9 @@ alter table public.rank_recommendations enable row level security;
 alter table public.audit_logs enable row level security;
 
 -- Profiles are provisioned by a trusted server function; clients cannot set roles.
-create policy "profiles_read_self_or_leadership" on public.profiles
+create policy "profiles_read_members" on public.profiles
 for select to authenticated
-using (user_id = (select auth.uid()) or (select private.has_any_role(array['owner','leader','admin'])));
+using (exists (select 1 from auth.users u where u.id = (select auth.uid())));
 
 create policy "chat_read_members" on public.chat_messages
 for select to authenticated using (exists (
