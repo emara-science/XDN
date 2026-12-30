@@ -5,7 +5,7 @@ const sections = [
   { key: "hub", path: "/hub", icon: "◈", tone: "blue", active: true },
   { key: "rankBot", path: "/rank-bot", icon: "⌘", tone: "red", active: true },
   { key: "warAlly", path: "/war-ally", icon: "⚔", tone: "navy", active: true },
-  { key: "hardManagement", path: "/hard-management", icon: "◆", tone: "white", active: true },
+  { key: "hardManagement", path: "#", icon: "◆", tone: "white", active: false },
 ] as const;
 
 export function HomePage() {

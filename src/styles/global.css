@@ -176,17 +176,3 @@ html[dir="rtl"] .section-line { background: linear-gradient(270deg, #39516e, tra
 .saved-hint { display:block; margin-top:10px; }
 @media (max-width:800px) { .recommendation-form { grid-template-columns:1fr 1fr; } }
 @media (max-width:560px) { .checklist-grid, .recommendation-form { grid-template-columns:1fr; } }
-
-.owner-console { max-width: 1000px; margin-inline: auto; }
-.owner-settings-card, .owner-members-card { margin: 14px 0; }
-.owner-settings-form { display:grid; grid-template-columns: 1fr 1fr auto; gap:12px; align-items:end; }
-.owner-settings-form label { display:grid; gap:7px; color:#cbd6e5; font-size:12px; }
-.owner-settings-form input, .owner-settings-form select, .owner-member-row select { min-width:0; border:1px solid #344762; border-radius:8px; padding:10px 12px; color:white; background:#0d192c; font:inherit; }
-.owner-member-list { display:grid; gap:8px; margin-top:12px; }
-.owner-member-row { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; border:1px solid rgba(255,255,255,.1); border-radius:9px; background:rgba(12,25,43,.75); }
-.owner-member-row > div { display:grid; gap:4px; min-width:0; }
-.owner-member-row strong { font-size:13px; overflow-wrap:anywhere; }
-.owner-member-row span { color:#91a4c0; font-size:10px; }
-.owner-member-row select { width:140px; }
-.owner-rank-lock { color:#e5bd79 !important; font-weight:800; letter-spacing:.08em; }
-@media (max-width:700px) { .owner-settings-form { grid-template-columns:1fr; } .owner-member-row { align-items:flex-start; flex-direction:column; } .owner-member-row select { width:100%; } }
